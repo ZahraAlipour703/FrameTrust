@@ -107,7 +107,7 @@ def _sequence_pattern_targets(
     raw = np.asarray(item["raw"], dtype=float)
     gt = np.asarray(info["gt_xy"], dtype=float)
     diagonal = float(info["diagonal"])
-    n_frames, n_joints, _ = raw.shape
+    _, n_joints, _ = raw.shape
     frame_idx = flat_indices // n_joints
     joint_idx = flat_indices % n_joints
     gt_prev = gt[frame_idx, joint_idx]
@@ -116,7 +116,7 @@ def _sequence_pattern_targets(
     gt_acc = (gt_next - 2.0 * gt_mid + gt_prev) * (fps * fps / diagonal)
 
     k_count = len(names)
-    out = np.full((len(flat_indices), k_count ** 3), np.nan, dtype=np.float32)
+    out = np.full((len(flat_indices), k_count**3), np.nan, dtype=np.float32)
     pattern_id = 0
     for a in range(k_count):
         coord_a = np.asarray(item["candidates"][names[a]], dtype=float)
@@ -167,10 +167,12 @@ def _make_pattern_prior(
     prior_flat = np.mean(np.stack(sequence_means, axis=0), axis=0)
     support_flat = np.mean(np.stack(sequence_support, axis=0), axis=0)
     k_count = int(round(prior_flat.size ** (1.0 / 3.0)))
-    if k_count ** 3 != prior_flat.size:
+    if k_count**3 != prior_flat.size:
         raise ValueError("Pattern prior length is not a perfect cube")
-    return prior_flat.reshape(k_count, k_count, k_count), scale, support_flat.reshape(
-        k_count, k_count, k_count
+    return (
+        prior_flat.reshape(k_count, k_count, k_count),
+        scale,
+        support_flat.reshape(k_count, k_count, k_count),
     )
 
 
@@ -207,7 +209,10 @@ def second_order_route(
         raise ValueError("Weights and margin must be finite")
 
     available = np.stack(
-        [np.isfinite(np.asarray(candidates[name], dtype=float)).all(axis=-1) for name in names],
+        [
+            np.isfinite(np.asarray(candidates[name], dtype=float)).all(axis=-1)
+            for name in names
+        ],
         axis=-1,
     )  # [T,J,K]
     if available.shape != (t_count, n_joints, k_count):
@@ -310,25 +315,76 @@ def _choose_parameters(
     max_false_correction_increase: float,
     max_temporal_support_drop: float,
 ) -> tuple[float, float, pd.DataFrame, dict[str, Any]]:
-    """Choose (lambda,rho) using only inner validation sequences."""
+    """Choose (lambda, rho) using inner validation sequences only.
+
+    In addition to the sequence-macro metric means, record the number of
+    distinct validation sequences contributing a finite value to every metric.
+    The fixed-margin spatial baseline counts are recorded separately.
+
+    This is an audit addition; it does not change the original feasibility
+    constraints or parameter ranking.
+    """
     base_frame = pd.DataFrame(spatial_rows)
-    base = base_frame.mean(numeric_only=True)
     frame = pd.DataFrame(rows)
+    if base_frame.empty or frame.empty:
+        return (
+            float("nan"),
+            float("nan"),
+            pd.DataFrame(),
+            {
+                "selection_status": "empty_inner_validation_data",
+                "n_feasible_parameter_pairs": 0,
+            },
+        )
+
+    base = base_frame.mean(numeric_only=True)
     sweep_rows: list[dict[str, Any]] = []
-    for (lam, rho), group in frame[
-        frame["temporal_weight"].isin(allowed_lambdas)
-    ].groupby(["temporal_weight", "switch_penalty"]):
-        means = group.mean(numeric_only=True)
+
+    filtered = frame[frame["temporal_weight"].isin(allowed_lambdas)]
+    for (lam, rho), group in filtered.groupby(
+        ["temporal_weight", "switch_penalty"]
+    ):
         row: dict[str, Any] = {
             "temporal_weight": float(lam),
             "switch_penalty": float(rho),
             "n_validation_sequences": int(group["sequence"].nunique()),
         }
+
+        # Candidate-configuration metric means and valid-sequence counts.
         for metric in ALL_METRIC_NAMES:
-            if metric in means:
-                row[f"{metric}_mean"] = float(means[metric])
-        row["pck_floor"] = float(base["pck_torso_0.20"] - pck_tolerance)
-        row["coverage_floor"] = float(max(minimum_coverage, base["coverage"] - 0.01))
+            if metric in group.columns:
+                values = pd.to_numeric(group[metric], errors="coerce")
+                valid_mask = values.notna()
+                row[f"{metric}_mean"] = (
+                    float(values.mean()) if valid_mask.any() else float("nan")
+                )
+                row[f"n_valid_sequences_{metric}"] = int(
+                    group.loc[valid_mask, "sequence"].nunique()
+                )
+                row[f"n_total_sequences_{metric}"] = int(
+                    group["sequence"].nunique()
+                )
+
+            # The baseline is the same fixed-margin spatial method for every
+            # candidate pair. Its per-metric denominator is therefore constant
+            # across pairs, but is written explicitly for auditability.
+            if metric in base_frame.columns:
+                base_values = pd.to_numeric(base_frame[metric], errors="coerce")
+                base_valid_mask = base_values.notna()
+                row[f"base_n_valid_sequences_{metric}"] = int(
+                    base_frame.loc[base_valid_mask, "sequence"].nunique()
+                )
+                row[f"base_n_total_sequences_{metric}"] = int(
+                    base_frame["sequence"].nunique()
+                )
+
+        # Guardrails preserve the original selection protocol.
+        row["pck_floor"] = float(
+            base["pck_torso_0.20"] - pck_tolerance
+        )
+        row["coverage_floor"] = float(
+            max(minimum_coverage, base["coverage"] - 0.01)
+        )
         row["false_correction_ceiling"] = float(
             base["false_correction_rate"] + max_false_correction_increase
         )
@@ -339,12 +395,29 @@ def _choose_parameters(
             np.isfinite(row.get("pck_torso_0.20_mean", np.nan))
             and row["pck_torso_0.20_mean"] >= row["pck_floor"]
             and row.get("coverage_mean", -np.inf) >= row["coverage_floor"]
-            and row.get("false_correction_rate_mean", np.inf) <= row["false_correction_ceiling"]
-            and row.get("temporal_support_coverage_mean", -np.inf) >= row["temporal_support_floor"]
-            and np.isfinite(row.get("acceleration_error_norm_s2_mean", np.nan))
+            and row.get("false_correction_rate_mean", np.inf)
+            <= row["false_correction_ceiling"]
+            and row.get("temporal_support_coverage_mean", -np.inf)
+            >= row["temporal_support_floor"]
+            and np.isfinite(
+                row.get("acceleration_error_norm_s2_mean", np.nan)
+            )
         )
+        # Exactly one row per (lambda, rho).
         sweep_rows.append(row)
+
     sweep = pd.DataFrame(sweep_rows)
+    if sweep.empty:
+        return (
+            float("nan"),
+            float("nan"),
+            sweep,
+            {
+                "selection_status": "empty_parameter_sweep",
+                "n_feasible_parameter_pairs": 0,
+            },
+        )
+
     feasible = sweep[sweep["feasible"]].copy()
     if feasible.empty:
         return (
@@ -354,9 +427,12 @@ def _choose_parameters(
             {
                 "selection_status": "no_feasible_parameter_pair",
                 "n_feasible_parameter_pairs": 0,
-                "selection_rule": "no parameter pair satisfied the inner-validation guardrails",
+                "selection_rule": (
+                    "no parameter pair satisfied the inner-validation guardrails"
+                ),
             },
         )
+
     feasible = feasible.sort_values(
         [
             "acceleration_error_norm_s2_mean",
@@ -376,14 +452,19 @@ def _choose_parameters(
         "inner_spatial_false_correction": float(base["false_correction_rate"]),
         "inner_spatial_temporal_support": float(base["temporal_support_coverage"]),
         "inner_selected_pck": float(chosen["pck_torso_0.20_mean"]),
-        "inner_selected_acceleration_error": float(chosen["acceleration_error_norm_s2_mean"]),
-        "inner_selected_velocity_error": float(chosen["velocity_error_norm_s_mean"]),
+        "inner_selected_acceleration_error": float(
+            chosen["acceleration_error_norm_s2_mean"]
+        ),
+        "inner_selected_velocity_error": float(
+            chosen["velocity_error_norm_s_mean"]
+        ),
         "inner_selected_switch_rate": float(chosen["switch_rate_mean"]),
         "n_feasible_parameter_pairs": int(len(feasible)),
         "selection_rule": (
-            "minimize inner sequence-macro acceleration error subject to PCK within tolerance, "
-            "coverage floor, false-correction ceiling, and temporal-support floor; "
-            "velocity, jitter, lower temporal weight, and lower switch penalty break ties"
+            "minimize inner sequence-macro acceleration error subject to PCK "
+            "within tolerance, coverage floor, false-correction ceiling, and "
+            "temporal-support floor; velocity, jitter, lower temporal weight, "
+            "and lower switch penalty break ties"
         ),
     }
     return (
@@ -394,7 +475,11 @@ def _choose_parameters(
     )
 
 
-def _paired_ci(values: np.ndarray, rng: np.random.Generator, n_boot: int) -> tuple[float, float]:
+def _paired_ci(
+    values: np.ndarray,
+    rng: np.random.Generator,
+    n_boot: int,
+) -> tuple[float, float]:
     values = np.asarray(values, dtype=float)
     values = values[np.isfinite(values)]
     if not len(values):
@@ -433,9 +518,18 @@ def _common_temporal_support(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-out", type=Path, default=Path("outputs/selective_repair_crossfit"))
-    parser.add_argument("--dataset-root", type=Path, default=Path("data/external/Penn_Action"))
-    parser.add_argument("--out", type=Path, default=Path("outputs/pattern_prior_second_order_routing"))
+    parser.add_argument(
+        "--source-out", type=Path,
+        default=Path("outputs/selective_repair_crossfit"),
+    )
+    parser.add_argument(
+        "--dataset-root", type=Path,
+        default=Path("data/external/Penn_Action"),
+    )
+    parser.add_argument(
+        "--out", type=Path,
+        default=Path("outputs/pattern_prior_second_order_routing"),
+    )
     parser.add_argument("--fps", type=float, default=30.0)
     parser.add_argument("--spatial-ridge", type=float, default=None)
     parser.add_argument("--max-pattern-centers-per-sequence", type=int, default=64)
@@ -445,7 +539,9 @@ def main() -> int:
     parser.add_argument("--switch-penalties", default="0,0.005")
     parser.add_argument("--pck-tolerance", type=float, default=0.005)
     parser.add_argument("--minimum-coverage", type=float, default=0.90)
-    parser.add_argument("--maximum-false-correction-increase", type=float, default=0.01)
+    parser.add_argument(
+        "--maximum-false-correction-increase", type=float, default=0.01
+    )
     parser.add_argument("--maximum-temporal-support-drop", type=float, default=0.01)
     parser.add_argument("--bootstrap-samples", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=20261128)
@@ -459,14 +555,24 @@ def main() -> int:
         parser.error("bootstrap samples >=100 and PCK tolerance non-negative")
     if not (0 < args.minimum_coverage <= 1):
         parser.error("minimum coverage must be in (0,1]")
-    if args.maximum_false_correction_increase < 0 or args.maximum_temporal_support_drop < 0:
+    if (
+        args.maximum_false_correction_increase < 0
+        or args.maximum_temporal_support_drop < 0
+    ):
         parser.error("guardrail allowances must be non-negative")
 
-    temporal_weights = sorted(set(float(x.strip()) for x in args.temporal_weights.split(",") if x.strip()))
-    switch_penalties = sorted(set(float(x.strip()) for x in args.switch_penalties.split(",") if x.strip()))
+    temporal_weights = sorted(
+        set(float(x.strip()) for x in args.temporal_weights.split(",") if x.strip())
+    )
+    switch_penalties = sorted(
+        set(float(x.strip()) for x in args.switch_penalties.split(",") if x.strip())
+    )
     if not temporal_weights or not switch_penalties:
         parser.error("temporal weights and switch penalties must be non-empty")
-    if any(x < 0 or not np.isfinite(x) for x in temporal_weights + switch_penalties):
+    if any(
+        x < 0 or not np.isfinite(x)
+        for x in temporal_weights + switch_penalties
+    ):
         parser.error("temporal weights and switch penalties must be finite and non-negative")
     if 0.0 not in temporal_weights:
         temporal_weights.insert(0, 0.0)
@@ -486,24 +592,41 @@ def main() -> int:
     conditions = list(metadata["conditions"])
     names = list(metadata["candidate_order"])
     signature = str(metadata["feature_cache"]["signature"])
-    ridge = float(args.spatial_ridge if args.spatial_ridge is not None else metadata.get("ridge", 10.0))
+    ridge = float(
+        args.spatial_ridge
+        if args.spatial_ridge is not None
+        else metadata.get("ridge", 10.0)
+    )
     if not names or names[0] != "raw" or len(selected) < 3:
-        raise ValueError("Metadata must contain raw-first candidates and at least three sequences")
+        raise ValueError(
+            "Metadata must contain raw-first candidates and at least three sequences"
+        )
 
-    old_margins = pd.read_csv(margin_path, dtype={"outer_heldout_sequence": str})
-    old_margins["outer_heldout_sequence"] = old_margins["outer_heldout_sequence"].str.zfill(4)
+    old_margins = pd.read_csv(
+        margin_path, dtype={"outer_heldout_sequence": str}
+    )
+    old_margins["outer_heldout_sequence"] = (
+        old_margins["outer_heldout_sequence"].str.zfill(4)
+    )
     margin_map = {
         (str(r.condition), str(r.outer_heldout_sequence)): float(r.selected_margin)
         for r in old_margins.itertuples(index=False)
     }
 
-    print("Validating selected training sequences and cached ground truth...", flush=True)
+    print(
+        "Validating selected training sequences and cached ground truth...",
+        flush=True,
+    )
     infos: dict[str, dict[str, Any]] = {}
     for seq in selected:
         clean_path = cache_dir / f"{seq}_{conditions[0]}.npz"
         clean_item = _load_cache_item(clean_path, names, signature)
-        infos[seq] = _load_sequence_info(dataset_root, seq, clean_item["gt_xy"])
-        if not np.allclose(infos[seq]["gt_xy"], clean_item["gt_xy"], equal_nan=True):
+        infos[seq] = _load_sequence_info(
+            dataset_root, seq, clean_item["gt_xy"]
+        )
+        if not np.allclose(
+            infos[seq]["gt_xy"], clean_item["gt_xy"], equal_nan=True
+        ):
             raise ValueError(f"GT/cache mismatch for {seq}")
         del clean_item
 
@@ -516,12 +639,19 @@ def main() -> int:
     k_count = len(names)
 
     for condition_idx, condition in enumerate(conditions):
-        print(f"\n[{condition}] loading cache and computing sequence-level pattern targets", flush=True)
+        print(
+            f"\n[{condition}] loading cache and computing sequence-level pattern targets",
+            flush=True,
+        )
         cache: dict[tuple[str, str], dict[str, Any]] = {}
         pattern_targets: dict[str, np.ndarray] = {}
         for seq_idx, seq in enumerate(selected):
-            item = _load_cache_item(cache_dir / f"{seq}_{condition}.npz", names, signature)
-            if not np.allclose(item["gt_xy"], infos[seq]["gt_xy"], equal_nan=True):
+            item = _load_cache_item(
+                cache_dir / f"{seq}_{condition}.npz", names, signature
+            )
+            if not np.allclose(
+                item["gt_xy"], infos[seq]["gt_xy"], equal_nan=True
+            ):
                 raise ValueError(f"GT/cache mismatch for {seq}/{condition}")
             cache[(seq, condition)] = item
             valid_centers = _sample_gt_valid_centers(
@@ -533,14 +663,18 @@ def main() -> int:
                 item, infos[seq], names, valid_centers, args.fps
             )
             print(
-                f"  {seq}: {len(valid_centers)} sampled centers; {k_count ** 3} triplet patterns",
+                f"  {seq}: {len(valid_centers)} sampled centers; "
+                f"{k_count**3} triplet patterns",
                 flush=False,
             )
 
         for outer_idx, heldout in enumerate(selected):
             outer_training = [seq for seq in selected if seq != heldout]
             folds = _action_balanced_folds(
-                cache, condition, outer_training, args.inner_folds,
+                cache,
+                condition,
+                outer_training,
+                args.inner_folds,
                 args.seed + 1009 * outer_idx + 9176 * condition_idx,
             )
             inner_config_rows: list[dict[str, Any]] = []
@@ -548,34 +682,64 @@ def main() -> int:
 
             for fold_idx, validation_sequences in enumerate(folds):
                 val_set = set(validation_sequences)
-                inner_training = [seq for seq in outer_training if seq not in val_set]
+                inner_training = [
+                    seq for seq in outer_training if seq not in val_set
+                ]
                 if len(inner_training) < 3:
-                    raise RuntimeError("Too few sequences remain for inner spatial/pattern training")
+                    raise RuntimeError(
+                        "Too few sequences remain for inner spatial/pattern training"
+                    )
                 inner_spatial_model = _fit_selector_for_sequences(
-                    cache, condition, inner_training, ridge,
-                    f"pattern-prior inner spatial fold={fold_idx}; outer={heldout}; condition={condition}",
+                    cache,
+                    condition,
+                    inner_training,
+                    ridge,
+                    f"pattern-prior inner spatial fold={fold_idx}; "
+                    f"outer={heldout}; condition={condition}",
                 )
-                inner_prior, _, _ = _make_pattern_prior(inner_training, pattern_targets)
+                inner_prior, _, _ = _make_pattern_prior(
+                    inner_training, pattern_targets
+                )
 
-                # Evaluate a deterministic, randomly selected subset of the inner
-                # validation fold to keep the CPU-only development run tractable.
-                n_val = min(args.inner_validation_sequences_per_fold, len(validation_sequences))
+                # Deterministic validation subset; when the requested size is
+                # >= the fold size, every sequence in that fold is evaluated.
+                n_val = min(
+                    args.inner_validation_sequences_per_fold,
+                    len(validation_sequences),
+                )
                 rng = np.random.default_rng(
-                    args.seed + 500009 * outer_idx + 1009 * fold_idx + condition_idx
+                    args.seed
+                    + 500009 * outer_idx
+                    + 1009 * fold_idx
+                    + condition_idx
                 )
                 if n_val < len(validation_sequences):
-                    eval_sequences = sorted(rng.choice(validation_sequences, size=n_val, replace=False).tolist())
+                    eval_sequences = sorted(
+                        rng.choice(
+                            validation_sequences,
+                            size=n_val,
+                            replace=False,
+                        ).tolist()
+                    )
                 else:
                     eval_sequences = list(validation_sequences)
 
                 for val_seq in eval_sequences:
                     val_item = cache[(val_seq, condition)]
-                    pred = predict_candidate_errors(inner_spatial_model, val_item["features"])
+                    pred = predict_candidate_errors(
+                        inner_spatial_model, val_item["features"]
+                    )
                     baseline_choices = select_candidates(pred, SPATIAL_MARGIN)
                     baseline_metrics, _ = _evaluate_choices(
-                        val_item, baseline_choices, names, infos[val_seq], args.fps
+                        val_item,
+                        baseline_choices,
+                        names,
+                        infos[val_seq],
+                        args.fps,
                     )
-                    inner_spatial_rows.append({"sequence": val_seq, **baseline_metrics})
+                    inner_spatial_rows.append(
+                        {"sequence": val_seq, **baseline_metrics}
+                    )
 
                     for lam in temporal_weights:
                         for rho in switch_penalties:
@@ -602,76 +766,110 @@ def main() -> int:
                                     min_predicted_gain=SPATIAL_MARGIN,
                                 )
                             metrics, _ = _evaluate_choices(
-                                val_item, choices, names, infos[val_seq], args.fps
+                                val_item,
+                                choices,
+                                names,
+                                infos[val_seq],
+                                args.fps,
                             )
-                            inner_config_rows.append({
-                                "sequence": val_seq,
-                                "fold": fold_idx,
-                                "temporal_weight": lam,
-                                "switch_penalty": rho,
-                                **metrics,
-                            })
+                            inner_config_rows.append(
+                                {
+                                    "sequence": val_seq,
+                                    "fold": fold_idx,
+                                    "temporal_weight": lam,
+                                    "switch_penalty": rho,
+                                    **metrics,
+                                }
+                            )
 
-            # Tune first-order (lambda=0) and pattern-prior second-order (lambda>0)
-            # separately, against the same fixed-margin Spatial-only inner baseline.
+            # Tune first-order (lambda=0) and pattern-prior second-order
+            # (lambda>0) separately, against the same fixed-margin baseline.
             first_lambdas = [x for x in temporal_weights if x == 0.0]
             second_lambdas = [x for x in temporal_weights if x > 0.0]
             if not first_lambdas:
-                first_lambdas = [0.0]
-                # lambda=0 values will be generated as an explicit first-order sweep.
-                # This branch is avoided by defaults but kept for custom grids.
-                raise ValueError("temporal_weights must include 0 for first-order baseline")
+                raise ValueError(
+                    "temporal_weights must include 0 for first-order baseline"
+                )
             if not second_lambdas:
-                raise ValueError("At least one positive temporal weight is required")
+                raise ValueError(
+                    "At least one positive temporal weight is required"
+                )
 
             first_weight, first_rho, first_sweep, first_decision = _choose_parameters(
-                inner_config_rows, inner_spatial_rows, [0.0],
-                args.pck_tolerance, args.minimum_coverage,
-                args.maximum_false_correction_increase, args.maximum_temporal_support_drop,
+                inner_config_rows,
+                inner_spatial_rows,
+                [0.0],
+                args.pck_tolerance,
+                args.minimum_coverage,
+                args.maximum_false_correction_increase,
+                args.maximum_temporal_support_drop,
             )
             if not np.isfinite(first_weight) or not np.isfinite(first_rho):
                 first_weight, first_rho = 0.0, 0.0
-                first_decision["fallback"] = "spatial_only_no_feasible_first_order_setting"
+                first_decision["fallback"] = (
+                    "spatial_only_no_feasible_first_order_setting"
+                )
+
             second_weight, second_rho, second_sweep, second_decision = _choose_parameters(
-                inner_config_rows, inner_spatial_rows, second_lambdas,
-                args.pck_tolerance, args.minimum_coverage,
-                args.maximum_false_correction_increase, args.maximum_temporal_support_drop,
+                inner_config_rows,
+                inner_spatial_rows,
+                second_lambdas,
+                args.pck_tolerance,
+                args.minimum_coverage,
+                args.maximum_false_correction_increase,
+                args.maximum_temporal_support_drop,
             )
             if not np.isfinite(second_weight) or not np.isfinite(second_rho):
                 # Do not force a pattern-prior setting when no positive-lambda
                 # configuration survives the guardrails. Report a first-order
-                # fallback explicitly rather than failing the full experiment.
+                # fallback explicitly rather than failing the experiment.
                 second_weight, second_rho = 0.0, first_rho
-                second_decision["fallback"] = "first_order_setting_no_feasible_positive_temporal_weight"
+                second_decision["fallback"] = (
+                    "first_order_setting_no_feasible_positive_temporal_weight"
+                )
                 second_decision["fallback_temporal_weight"] = 0.0
                 second_decision["fallback_switch_penalty"] = first_rho
 
-            for kind, sweep in (("first_order", first_sweep), ("second_order", second_sweep)):
+            for kind, sweep in (
+                ("first_order", first_sweep),
+                ("second_order", second_sweep),
+            ):
                 for row in sweep.to_dict(orient="records"):
-                    inner_sweep_all.append({
-                        "outer_heldout_sequence": heldout,
-                        "condition": condition,
-                        "selection_kind": kind,
-                        **row,
-                    })
-            selection_all.append({
-                "outer_heldout_sequence": heldout,
-                "condition": condition,
-                "n_inner_validation_sequences": len({r["sequence"] for r in inner_spatial_rows}),
-                "selected_spatial_margin_fixed": SPATIAL_MARGIN,
-                "first_order_selected_lambda": first_weight,
-                "first_order_selected_switch_penalty": first_rho,
-                "second_order_selected_lambda": second_weight,
-                "second_order_selected_switch_penalty": second_rho,
-                **{f"first_{k}": v for k, v in first_decision.items()},
-                **{f"second_{k}": v for k, v in second_decision.items()},
-            })
+                    inner_sweep_all.append(
+                        {
+                            "outer_heldout_sequence": heldout,
+                            "condition": condition,
+                            "selection_kind": kind,
+                            **row,
+                        }
+                    )
+
+            selection_all.append(
+                {
+                    "outer_heldout_sequence": heldout,
+                    "condition": condition,
+                    "n_inner_validation_sequences": len(
+                        {r["sequence"] for r in inner_spatial_rows}
+                    ),
+                    "selected_spatial_margin_fixed": SPATIAL_MARGIN,
+                    "first_order_selected_lambda": first_weight,
+                    "first_order_selected_switch_penalty": first_rho,
+                    "second_order_selected_lambda": second_weight,
+                    "second_order_selected_switch_penalty": second_rho,
+                    **{f"first_{k}": v for k, v in first_decision.items()},
+                    **{f"second_{k}": v for k, v in second_decision.items()},
+                }
+            )
 
             # Refit only on outer-training sequences and evaluate the untouched
             # outer sequence using the inner-selected parameter pairs.
             outer_spatial_model = _fit_selector_for_sequences(
-                cache, condition, outer_training, ridge,
-                f"pattern-prior outer spatial; heldout={heldout}; condition={condition}",
+                cache,
+                condition,
+                outer_training,
+                ridge,
+                f"pattern-prior outer spatial; heldout={heldout}; "
+                f"condition={condition}",
             )
             outer_prior, outer_scale, outer_pattern_support = _make_pattern_prior(
                 outer_training, pattern_targets
@@ -707,36 +905,55 @@ def main() -> int:
                 "nested_first_order_constant": first_choices,
                 "nested_pattern_second_order": second_choices,
             }
-            method_choices.update({
-                f"fixed_{name}": np.full(item["scoreable"].shape, idx, dtype=np.int64)
-                for idx, name in enumerate(names)
-            })
+            method_choices.update(
+                {
+                    f"fixed_{name}": np.full(
+                        item["scoreable"].shape, idx, dtype=np.int64
+                    )
+                    for idx, name in enumerate(names)
+                }
+            )
 
             method_metrics: dict[str, dict[str, float]] = {}
             method_poses: dict[str, np.ndarray] = {}
             for method, choices in method_choices.items():
-                metrics, pose = _evaluate_choices(item, choices, names, infos[heldout], args.fps)
+                metrics, pose = _evaluate_choices(
+                    item, choices, names, infos[heldout], args.fps
+                )
                 method_metrics[method] = metrics
                 method_poses[method] = pose
-                outer_rows.append({
-                    "sequence": heldout,
-                    "action": item["action"],
-                    "condition": condition,
-                    "method": method,
-                    "selected_first_order_lambda": first_weight,
-                    "selected_first_order_switch_penalty": first_rho,
-                    "selected_second_order_lambda": second_weight,
-                    "selected_second_order_switch_penalty": second_rho,
-                    "pattern_prior_train_q95_scale": outer_scale,
-                    "pattern_prior_mean_support": float(np.mean(outer_pattern_support)),
-                    **metrics,
-                })
+                outer_rows.append(
+                    {
+                        "sequence": heldout,
+                        "action": item["action"],
+                        "condition": condition,
+                        "method": method,
+                        "selected_first_order_lambda": first_weight,
+                        "selected_first_order_switch_penalty": first_rho,
+                        "selected_second_order_lambda": second_weight,
+                        "selected_second_order_switch_penalty": second_rho,
+                        "pattern_prior_train_q95_scale": outer_scale,
+                        "pattern_prior_mean_support": float(
+                            np.mean(outer_pattern_support)
+                        ),
+                        **metrics,
+                    }
+                )
 
             # Paired, sequence-level comparisons use common finite temporal support.
             comparison_pairs = (
-                ("nested_first_order_constant", "spatial_only_fixed_margin_0.01"),
-                ("nested_pattern_second_order", "spatial_only_fixed_margin_0.01"),
-                ("nested_pattern_second_order", "nested_first_order_constant"),
+                (
+                    "nested_first_order_constant",
+                    "spatial_only_fixed_margin_0.01",
+                ),
+                (
+                    "nested_pattern_second_order",
+                    "spatial_only_fixed_margin_0.01",
+                ),
+                (
+                    "nested_pattern_second_order",
+                    "nested_first_order_constant",
+                ),
             )
             for method, base_method in comparison_pairs:
                 base_pose = method_poses[base_method]
@@ -745,34 +962,49 @@ def main() -> int:
                     infos[heldout]["valid_gt"], base_pose, method_pose
                 )
                 base_temp = temporal_metric_values(
-                    base_pose, infos[heldout]["gt_xy"], infos[heldout]["valid_gt"],
-                    infos[heldout]["diagonal"], args.fps, support=common,
+                    base_pose,
+                    infos[heldout]["gt_xy"],
+                    infos[heldout]["valid_gt"],
+                    infos[heldout]["diagonal"],
+                    args.fps,
+                    support=common,
                 )[0]
                 method_temp = temporal_metric_values(
-                    method_pose, infos[heldout]["gt_xy"], infos[heldout]["valid_gt"],
-                    infos[heldout]["diagonal"], args.fps, support=common,
+                    method_pose,
+                    infos[heldout]["gt_xy"],
+                    infos[heldout]["valid_gt"],
+                    infos[heldout]["diagonal"],
+                    args.fps,
+                    support=common,
                 )[0]
                 comparison_name = f"{method}_minus_{base_method}"
                 for metric in SPATIAL_METRIC_NAMES:
-                    paired_rows.append({
-                        "sequence": heldout,
-                        "action": item["action"],
-                        "condition": condition,
-                        "comparison": comparison_name,
-                        "metric": metric,
-                        "delta": method_metrics[method][metric] - method_metrics[base_method][metric],
-                        "n_common_temporal_triples": int(common.sum()),
-                    })
+                    paired_rows.append(
+                        {
+                            "sequence": heldout,
+                            "action": item["action"],
+                            "condition": condition,
+                            "comparison": comparison_name,
+                            "metric": metric,
+                            "delta": (
+                                method_metrics[method][metric]
+                                - method_metrics[base_method][metric]
+                            ),
+                            "n_common_temporal_triples": int(common.sum()),
+                        }
+                    )
                 for metric in TEMPORAL_METRICS:
-                    paired_rows.append({
-                        "sequence": heldout,
-                        "action": item["action"],
-                        "condition": condition,
-                        "comparison": comparison_name,
-                        "metric": metric,
-                        "delta": method_temp[metric] - base_temp[metric],
-                        "n_common_temporal_triples": int(common.sum()),
-                    })
+                    paired_rows.append(
+                        {
+                            "sequence": heldout,
+                            "action": item["action"],
+                            "condition": condition,
+                            "comparison": comparison_name,
+                            "metric": metric,
+                            "delta": method_temp[metric] - base_temp[metric],
+                            "n_common_temporal_triples": int(common.sum()),
+                        }
+                    )
 
             print(
                 f"[{condition}] outer={heldout}: first-order rho={first_rho:g}; "
@@ -789,10 +1021,18 @@ def main() -> int:
     selection_df = pd.DataFrame(selection_all)
     sweep_df = pd.DataFrame(inner_sweep_all)
     paired_df = pd.DataFrame(paired_rows)
-    outer_df.to_csv(out / "pattern_prior_second_order_by_sequence.csv", index=False)
-    selection_df.to_csv(out / "pattern_prior_second_order_parameter_selection.csv", index=False)
-    sweep_df.to_csv(out / "pattern_prior_second_order_inner_sweep.csv", index=False)
-    paired_df.to_csv(out / "pattern_prior_second_order_paired_by_sequence.csv", index=False)
+    outer_df.to_csv(
+        out / "pattern_prior_second_order_by_sequence.csv", index=False
+    )
+    selection_df.to_csv(
+        out / "pattern_prior_second_order_parameter_selection.csv", index=False
+    )
+    sweep_df.to_csv(
+        out / "pattern_prior_second_order_inner_sweep.csv", index=False
+    )
+    paired_df.to_csv(
+        out / "pattern_prior_second_order_paired_by_sequence.csv", index=False
+    )
 
     summary = outer_df.groupby(["condition", "method"], as_index=False).agg(
         n_sequences=("sequence", "nunique"),
@@ -807,7 +1047,9 @@ def main() -> int:
         temporal_support_coverage_mean=("temporal_support_coverage", "mean"),
         switch_rate_mean=("switch_rate", "mean"),
     )
-    summary.to_csv(out / "pattern_prior_second_order_summary.csv", index=False)
+    summary.to_csv(
+        out / "pattern_prior_second_order_summary.csv", index=False
+    )
 
     paired_summary_rows: list[dict[str, Any]] = []
     rng = np.random.default_rng(args.seed)
@@ -817,53 +1059,99 @@ def main() -> int:
         values = group["delta"].to_numpy(dtype=float)
         values = values[np.isfinite(values)]
         low, high = _paired_ci(values, rng, args.bootstrap_samples)
-        paired_summary_rows.append({
-            "condition": condition,
-            "comparison": comparison,
-            "metric": metric,
-            "n_paired_sequences": int(len(values)),
-            "delta_mean": float(values.mean()) if len(values) else float("nan"),
-            "delta_ci95_low": low,
-            "delta_ci95_high": high,
-            "bootstrap_samples": args.bootstrap_samples,
-            "bootstrap_unit": "sequence",
-            "interpretation": "negative favors routed method for error metrics; positive favors routed method for PCK/coverage",
-        })
+        paired_summary_rows.append(
+            {
+                "condition": condition,
+                "comparison": comparison,
+                "metric": metric,
+                "n_paired_sequences": int(len(values)),
+                "delta_mean": float(values.mean()) if len(values) else float("nan"),
+                "delta_ci95_low": low,
+                "delta_ci95_high": high,
+                "bootstrap_samples": args.bootstrap_samples,
+                "bootstrap_unit": "sequence",
+                "interpretation": (
+                    "negative favors routed method for error metrics; "
+                    "positive favors routed method for PCK/coverage"
+                ),
+            }
+        )
     paired_summary = pd.DataFrame(paired_summary_rows)
-    paired_summary.to_csv(out / "pattern_prior_second_order_paired_summary.csv", index=False)
+    paired_summary.to_csv(
+        out / "pattern_prior_second_order_paired_summary.csv", index=False
+    )
 
     protocol = {
         "experiment": "pattern_prior_second_order_routing_nested_loso",
         "dataset": "Penn Action",
-        "official_split": "selected official training sequences only; load_sequence enforces train membership",
+        "official_split": (
+            "selected official training sequences only; "
+            "load_sequence enforces train membership"
+        ),
         "selected_sequences": selected,
         "conditions": conditions,
         "candidate_order": names,
-        "outer_protocol": "leave-one-sequence-out; outer held-out sequence excluded from spatial fitting, pattern-prior fitting, and parameter selection",
-        "inner_protocol": "action-balanced folds; spatial predictor and pattern prior fit only on inner-training sequences; deterministic subsample of inner validation sequences used for hyperparameter selection",
-        "pattern_prior": "for each of K^3 identity triplets, sequence-balanced mean of image-diagonal-normalized acceleration error; each sequence contributes equally; unsupported triplets assigned maximum normalized risk 1; q95 scaling fitted on training sequences only",
-        "spatial_unary": "LOSO Ridge-predicted torso-normalized localization error; fixed min_predicted_gain=0.01, with the same margin used for spatial-only and routed comparators",
-        "objective": "sum unary spatial risks + lambda times per-triple training-only pattern prior + rho times candidate identity switches",
+        "outer_protocol": (
+            "leave-one-sequence-out; outer held-out sequence excluded from "
+            "spatial fitting, pattern-prior fitting, and parameter selection"
+        ),
+        "inner_protocol": (
+            "action-balanced folds; spatial predictor and pattern prior fit "
+            "only on inner-training sequences; validation sequences are "
+            "deterministically subsampled per fold, or all evaluated when "
+            "the requested per-fold count covers the fold"
+        ),
+        "pattern_prior": (
+            "for each of K^3 identity triplets, sequence-balanced mean of "
+            "image-diagonal-normalized acceleration error; each sequence "
+            "contributes equally; unsupported triplets assigned maximum "
+            "normalized risk 1; q95 scaling fitted on training sequences only"
+        ),
+        "spatial_unary": (
+            "LOSO Ridge-predicted torso-normalized localization error; "
+            "fixed min_predicted_gain=0.01, with the same margin used for "
+            "spatial-only and routed comparators"
+        ),
+        "objective": (
+            "sum unary spatial risks + lambda times per-triple training-only "
+            "pattern prior + rho times candidate identity switches"
+        ),
         "dp_state": "ordered pair of previous candidate identities; transition enumerates K^3 triplets",
-        "parameter_grid": {"temporal_weights": temporal_weights, "switch_penalties": switch_penalties},
+        "parameter_grid": {
+            "temporal_weights": temporal_weights,
+            "switch_penalties": switch_penalties,
+        },
         "inner_validation_sequences_per_fold": args.inner_validation_sequences_per_fold,
+        "inner_metric_support_audit": (
+            "inner sweep records per-metric valid and total sequence counts "
+            "for each parameter pair, plus fixed-margin baseline counts; "
+            "selection means retain the existing NaN-skipping sequence-macro behavior"
+        ),
         "guardrails": {
             "pck_tolerance": args.pck_tolerance,
             "minimum_coverage": args.minimum_coverage,
             "maximum_false_correction_increase": args.maximum_false_correction_increase,
             "maximum_temporal_support_drop": args.maximum_temporal_support_drop,
         },
-        "sampling": f"up to {args.max_pattern_centers_per_sequence} GT-valid frame-joint centers per training sequence; deterministic and independent of model targets",
+        "sampling": (
+            f"up to {args.max_pattern_centers_per_sequence} GT-valid frame-joint "
+            "centers per training sequence; deterministic and independent of model targets"
+        ),
         "fps_assumed": args.fps,
-        "bootstrap": {"samples": args.bootstrap_samples, "unit": "sequence", "interval": "two-sided percentile 95% CI"},
+        "bootstrap": {
+            "samples": args.bootstrap_samples,
+            "unit": "sequence",
+            "interval": "two-sided percentile 95% CI",
+        },
         "official_test_split_read": False,
         "limitations": [
             "Development-only results on the selected official-training subset; no official test performance is estimated.",
             "The pattern prior is a condition-specific global prior over candidate identity triplets and is not a context-conditioned temporal risk model.",
-            "Inner hyperparameter selection uses a deterministic subsample of inner validation sequences per fold to control computation; the outer LOSO evaluation remains sequence-held-out.",
+            "Inner hyperparameter selection uses deterministic validation subsets when requested; the outer LOSO evaluation remains sequence-held-out.",
             "The fixed spatial margin 0.01 is used for the paired Spatial-only and routing comparisons; the existing nested-margin Spatial-only result is reported separately as a reference.",
             "Temporal annotations are the evaluation target, not biomechanical ground truth; FPS is assumed to be 30 unless overridden.",
             "The method is offline/non-causal because it optimizes a complete sequence and uses centered three-frame costs.",
+            "Inner parameter-selection metric means use available finite sequence values; per-metric support counts are written to the inner sweep for audit.",
         ],
     }
     (out / "pattern_prior_second_order_metadata.json").write_text(
