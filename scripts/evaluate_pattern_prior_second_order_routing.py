@@ -902,6 +902,19 @@ def main() -> int:
                 mode="constant",
                 torso_scale=item["torso_scale"],
             )
+            # Matched-rho ablation: hold the switch penalty at the value
+            # selected by the second-order model, but set the temporal prior
+            # weight to zero. This isolates the incremental effect of the
+            # pattern prior from changes in the selected switch penalty.
+            matched_rho_first_choices = route_candidate_sequence(
+                pred,
+                item["candidates"],
+                names,
+                min_predicted_gain=SPATIAL_MARGIN,
+                switch_penalty=second_rho,
+                mode="constant",
+                torso_scale=item["torso_scale"],
+            )
             second_choices = second_order_route(
                 pred,
                 item["candidates"],
@@ -916,6 +929,7 @@ def main() -> int:
                 "spatial_only_fixed_margin_0.01": spatial_fixed_choices,
                 "spatial_only_nested_margin": spatial_nested_choices,
                 "nested_first_order_constant": first_choices,
+                "nested_first_order_matched_rho": matched_rho_first_choices,
                 "nested_pattern_second_order": second_choices,
             }
             method_choices.update(
@@ -965,6 +979,14 @@ def main() -> int:
                 ),
                 (
                     "nested_pattern_second_order",
+                    "nested_first_order_constant",
+                ),
+                (
+                    "nested_pattern_second_order",
+                    "nested_first_order_matched_rho",
+                ),
+                (
+                    "nested_first_order_matched_rho",
                     "nested_first_order_constant",
                 ),
             )
@@ -1135,6 +1157,12 @@ def main() -> int:
             "switch_penalties": switch_penalties,
         },
         "inner_validation_sequences_per_fold": args.inner_validation_sequences_per_fold,
+        "matched_rho_ablation": (
+            "nested_first_order_matched_rho uses the switch penalty selected "
+            "by the second-order model with temporal_weight=0; comparing "
+            "nested_pattern_second_order against this method isolates the "
+            "incremental pattern-prior effect while holding switch penalty fixed"
+        ),
         "inner_metric_support_audit": (
             "inner sweep records per-metric valid and total sequence counts "
             "for each parameter pair, plus fixed-margin baseline counts; "
@@ -1173,7 +1201,7 @@ def main() -> int:
 
     print("\n=== Pattern-prior second-order routing: sequence-macro summary ===")
     print(summary.round(5).to_string(index=False))
-    print("\n=== Paired comparisons (routed method minus fixed-margin Spatial-only) ===")
+    print("\n=== Paired sequence-level comparisons ===")
     print(paired_summary.round(5).to_string(index=False))
     print(f"\nSaved outputs under {out}")
     print("Cache-only nested development experiment; official test split was not read.")
