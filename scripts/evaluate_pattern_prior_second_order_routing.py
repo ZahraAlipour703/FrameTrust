@@ -208,6 +208,19 @@ def second_order_route(
     if not np.isfinite(temporal_weight + switch_penalty + min_predicted_gain):
         raise ValueError("Weights and margin must be finite")
 
+    # A zero temporal weight is exactly the first-order model. Delegate to the
+    # established first-order router so candidate availability and unary-cost
+    # handling cannot diverge between the two implementations during fallback.
+    if temporal_weight == 0.0:
+        return route_candidate_sequence(
+            predicted,
+            candidates,
+            names,
+            min_predicted_gain=min_predicted_gain,
+            switch_penalty=switch_penalty,
+            mode="constant",
+        )
+
     available = np.stack(
         [
             np.isfinite(np.asarray(candidates[name], dtype=float)).all(axis=-1)
