@@ -1,0 +1,95 @@
+{
+  "experiment": "pattern_prior_second_order_routing_nested_loso",
+  "dataset": "Penn Action",
+  "official_split": "selected official training sequences only; load_sequence enforces train membership",
+  "selected_sequences": [
+    "0102",
+    "0137",
+    "0238",
+    "0273",
+    "0440",
+    "0447",
+    "0586",
+    "0673",
+    "0755",
+    "0757",
+    "0793",
+    "0845",
+    "1030",
+    "1033",
+    "1052",
+    "1132",
+    "1167",
+    "1219",
+    "1409",
+    "1427",
+    "1600",
+    "1639",
+    "1797",
+    "1810",
+    "1893",
+    "1903",
+    "2062",
+    "2104",
+    "2157",
+    "2317"
+  ],
+  "conditions": [
+    "clean",
+    "blur",
+    "low_resolution",
+    "occlusion",
+    "missing_pose_observations"
+  ],
+  "candidate_order": [
+    "raw",
+    "linear_interpolation",
+    "linear_missing_only",
+    "confidence_aware",
+    "one_euro",
+    "savgol"
+  ],
+  "outer_protocol": "leave-one-sequence-out; outer held-out sequence excluded from spatial fitting, pattern-prior fitting, and parameter selection",
+  "inner_protocol": "action-balanced folds; spatial predictor and pattern prior fit only on inner-training sequences; validation sequences are deterministically subsampled per fold, or all evaluated when the requested per-fold count covers the fold",
+  "pattern_prior": "for each of K^3 identity triplets, sequence-balanced mean of image-diagonal-normalized acceleration error; each sequence contributes equally; unsupported triplets assigned maximum normalized risk 1; q95 scaling fitted on training sequences only",
+  "spatial_unary": "LOSO Ridge-predicted torso-normalized localization error; fixed min_predicted_gain=0.01, with the same margin used for spatial-only and routed comparators",
+  "objective": "sum unary spatial risks + lambda times per-triple training-only pattern prior + rho times candidate identity switches",
+  "dp_state": "ordered pair of previous candidate identities; transition enumerates K^3 triplets",
+  "parameter_grid": {
+    "temporal_weights": [
+      0.0,
+      0.1,
+      0.5
+    ],
+    "switch_penalties": [
+      0.0,
+      0.005
+    ]
+  },
+  "inner_validation_sequences_per_fold": 99,
+  "matched_rho_ablation": "nested_first_order_matched_rho uses the switch penalty selected by the second-order model with temporal_weight=0; comparing nested_pattern_second_order against this method isolates the incremental pattern-prior effect while holding switch penalty fixed",
+  "inner_metric_support_audit": "inner sweep records per-metric valid and total sequence counts for each parameter pair, plus fixed-margin baseline counts; selection means retain the existing NaN-skipping sequence-macro behavior",
+  "guardrails": {
+    "pck_tolerance": 0.005,
+    "minimum_coverage": 0.9,
+    "maximum_false_correction_increase": 0.005,
+    "maximum_temporal_support_drop": 0.01
+  },
+  "sampling": "up to 64 GT-valid frame-joint centers per training sequence; deterministic and independent of model targets",
+  "fps_assumed": 30.0,
+  "bootstrap": {
+    "samples": 10000,
+    "unit": "sequence",
+    "interval": "two-sided percentile 95% CI"
+  },
+  "official_test_split_read": false,
+  "limitations": [
+    "Development-only results on the selected official-training subset; no official test performance is estimated.",
+    "The pattern prior is a condition-specific global prior over candidate identity triplets and is not a context-conditioned temporal risk model.",
+    "Inner hyperparameter selection uses deterministic validation subsets when requested; the outer LOSO evaluation remains sequence-held-out.",
+    "The fixed spatial margin 0.01 is used for the paired Spatial-only and routing comparisons; the existing nested-margin Spatial-only result is reported separately as a reference.",
+    "Temporal annotations are the evaluation target, not biomechanical ground truth; FPS is assumed to be 30 unless overridden.",
+    "The method is offline/non-causal because it optimizes a complete sequence and uses centered three-frame costs.",
+    "Inner parameter-selection metric means use available finite sequence values; per-metric support counts are written to the inner sweep for audit."
+  ]
+}
