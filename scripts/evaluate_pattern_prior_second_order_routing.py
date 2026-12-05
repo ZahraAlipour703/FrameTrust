@@ -396,15 +396,18 @@ def _choose_parameters(
     max_temporal_support_drop: float,
     max_sequence_pck_drop: float,
     max_sequence_false_correction_increase: float,
-    minimum_sequence_guardrail_support: float,
+    max_single_sequence_false_correction_increase: float,
+    minimum_sequence_guardrail_support: float
 ) -> tuple[float, float, pd.DataFrame, dict[str, Any]]:
     """Choose (lambda, rho) using inner validation sequences only.
 
     Feasibility combines the existing macro guardrails with paired sequence-tail
     constraints: the 10th-percentile PCK change must not fall below the allowed
-    per-sequence drop, and the 90th-percentile false-correction increase must
-    remain below its allowance. Both tail estimates require minimum paired
-    sequence support. All quantities use inner validation sequences only.
+    per-sequence drop, the 90th-percentile false-correction increase must
+    remain below its allowance, and no paired validation sequence may exceed
+    the maximum single-sequence false-correction increase. Tail estimates
+    require minimum paired sequence support. All quantities use inner
+    validation sequences only.
     """
     base_frame = pd.DataFrame(spatial_rows)
     frame = pd.DataFrame(rows)
@@ -480,6 +483,14 @@ def _choose_parameters(
         row["false_correction_tail_ceiling"] = float(
             max_sequence_false_correction_increase
         )
+        row["false_correction_max_ceiling"] = float(
+            max_single_sequence_false_correction_increase
+        )
+        row["false_correction_max_feasible"] = bool(
+            np.isfinite(row["false_correction_delta_max"])
+            and row["false_correction_delta_max"]
+            <= row["false_correction_max_ceiling"]
+        )
         row["sequence_tail_minimum_support"] = float(
             minimum_sequence_guardrail_support
         )
@@ -508,6 +519,7 @@ def _choose_parameters(
             and row["sequence_tail_support_ok"]
             and row["pck_tail_feasible"]
             and row["false_correction_tail_feasible"]
+            and row["false_correction_max_feasible"]
             and np.isfinite(
                 row.get("acceleration_error_norm_s2_mean", np.nan)
             )
@@ -577,12 +589,20 @@ def _choose_parameters(
         "false_correction_tail_support_fraction": float(
             chosen["false_correction_tail_support_fraction"]
         ),
+        "false_correction_delta_max": float(
+            chosen["false_correction_delta_max"]
+        ),
+        "false_correction_max_ceiling": float(
+            chosen["false_correction_max_ceiling"]
+        ),
         "selection_rule": (
             "minimize inner sequence-macro acceleration error subject to macro "
             "PCK, coverage, false-correction and temporal-support guardrails, "
-            "plus q10 paired sequence PCK delta >= negative allowed drop and "
-            "q90 paired sequence false-correction delta <= allowed increase; "
-            "velocity, jitter, lower temporal weight and lower switch penalty "
+            "plus q10 paired sequence PCK delta >= negative allowed drop, "
+            "q90 paired sequence false-correction delta <= allowed increase, "
+            "and maximum paired sequence false-correction delta <= its "
+            "single-sequence allowance; velocity, jitter, lower temporal "
+            "weight and lower switch penalty "
             "break ties"
         ),
     }
@@ -671,6 +691,12 @@ def main() -> int:
         help="Maximum allowed 90th-percentile paired per-sequence false-correction increase",
     )
     parser.add_argument(
+        "--maximum-single-sequence-false-correction-increase",
+        type=float,
+        default=0.01,
+        help="Maximum allowed false-correction increase in any paired inner-validation sequence",
+    )
+    parser.add_argument(
         "--minimum-sequence-guardrail-support", type=float, default=0.70,
         help="Minimum fraction of inner validation sequences with paired PCK and false-correction values",
     )
@@ -691,6 +717,7 @@ def main() -> int:
         or args.maximum_temporal_support_drop < 0
         or args.maximum_sequence_pck_drop < 0
         or args.maximum_sequence_false_correction_increase < 0
+        or args.maximum_single_sequence_false_correction_increase < 0
     ):
         parser.error("guardrail allowances must be non-negative")
     if not (0 < args.minimum_sequence_guardrail_support <= 1):
@@ -940,6 +967,7 @@ def main() -> int:
                 args.maximum_temporal_support_drop,
                 args.maximum_sequence_pck_drop,
                 args.maximum_sequence_false_correction_increase,
+                args.maximum_single_sequence_false_correction_increase,
                 args.minimum_sequence_guardrail_support,
             )
             if not np.isfinite(first_weight) or not np.isfinite(first_rho):
@@ -958,6 +986,7 @@ def main() -> int:
                 args.maximum_temporal_support_drop,
                 args.maximum_sequence_pck_drop,
                 args.maximum_sequence_false_correction_increase,
+                args.maximum_single_sequence_false_correction_increase,
                 args.minimum_sequence_guardrail_support,
             )
             if not np.isfinite(second_weight) or not np.isfinite(second_rho):
@@ -1304,6 +1333,9 @@ def main() -> int:
             "maximum_sequence_pck_drop_q10": args.maximum_sequence_pck_drop,
             "maximum_sequence_false_correction_increase_q90": (
                 args.maximum_sequence_false_correction_increase
+            ),
+            "maximum_single_sequence_false_correction_increase": (
+                args.maximum_single_sequence_false_correction_increase
             ),
             "minimum_sequence_guardrail_support": (
                 args.minimum_sequence_guardrail_support
