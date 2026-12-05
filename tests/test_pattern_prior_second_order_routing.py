@@ -177,6 +177,7 @@ def test_parameter_selection_rejects_macro_safe_but_tail_unsafe_setting():
         max_temporal_support_drop=0.01,
         max_sequence_pck_drop=0.02,
         max_sequence_false_correction_increase=0.01,
+        max_single_sequence_false_correction_increase=0.01,
         minimum_sequence_guardrail_support=0.70,
     )
 
@@ -187,3 +188,70 @@ def test_parameter_selection_rejects_macro_safe_but_tail_unsafe_setting():
     assert bool(sweep.iloc[0]["feasible"]) is False
     assert bool(sweep.iloc[0]["pck_tail_feasible"]) is False
     assert bool(sweep.iloc[0]["false_correction_tail_feasible"]) is False
+
+def test_parameter_selection_rejects_single_sequence_tail_even_when_q90_passes():
+    sequences = [f"seq_{i}" for i in range(10)]
+    baseline_rows = []
+    candidate_rows = []
+    for i, seq in enumerate(sequences):
+        baseline_rows.append(
+            {
+                "sequence": seq,
+                "pck_torso_0.20": 0.90,
+                "mean_error_norm": 0.10,
+                "coverage": 0.95,
+                "false_correction_rate": 0.05,
+                "repair_fraction": 0.50,
+                "temporal_jitter_norm_s2": 0.30,
+                "velocity_error_norm_s": 0.20,
+                "acceleration_error_norm_s2": 0.80,
+                "temporal_support_coverage": 1.0,
+                "switch_rate": 0.10,
+            }
+        )
+        # Nine small increases keep q90 below 1 percentage point, while
+        # one 2-point increase violates the maximum single-sequence cap.
+        candidate_rows.append(
+            {
+                "sequence": seq,
+                "temporal_weight": 0.1,
+                "switch_penalty": 0.005,
+                "pck_torso_0.20": 0.90,
+                "mean_error_norm": 0.10,
+                "coverage": 0.95,
+                "false_correction_rate": 0.07 if i == 9 else 0.052,
+                "repair_fraction": 0.50,
+                "temporal_jitter_norm_s2": 0.25,
+                "velocity_error_norm_s": 0.15,
+                "acceleration_error_norm_s2": 0.70,
+                "temporal_support_coverage": 1.0,
+                "switch_rate": 0.10,
+            }
+        )
+
+    lam, rho, sweep, decision = _choose_parameters(
+        candidate_rows,
+        baseline_rows,
+        allowed_lambdas=[0.1],
+        pck_tolerance=0.02,
+        minimum_coverage=0.90,
+        max_false_correction_increase=0.01,
+        max_temporal_support_drop=0.01,
+        max_sequence_pck_drop=0.02,
+        max_sequence_false_correction_increase=0.01,
+        max_single_sequence_false_correction_increase=0.01,
+        minimum_sequence_guardrail_support=0.70,
+    )
+
+    assert np.isnan(lam)
+    assert np.isnan(rho)
+    assert decision["selection_status"] == "no_feasible_parameter_pair"
+    assert len(sweep) == 1
+    row = sweep.iloc[0]
+    assert bool(row["pck_tail_feasible"]) is True
+    assert bool(row["false_correction_tail_feasible"]) is True
+    assert row["false_correction_delta_q90"] < 0.01
+    assert row["false_correction_delta_max"] == pytest.approx(0.02)
+    assert bool(row["false_correction_max_feasible"]) is False
+    assert bool(row["feasible"]) is False
+
