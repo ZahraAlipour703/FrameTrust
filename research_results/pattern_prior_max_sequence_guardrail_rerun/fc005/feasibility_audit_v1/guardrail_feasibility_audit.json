@@ -1,0 +1,551 @@
+{
+  "status": "PASS",
+  "scope": "Post-hoc audit of the published fc005 result tables; no model retraining or inference.",
+  "source_directory": "D:\\zra\\PROJECTS\\Github\\FrameTrust\\research_results\\pattern_prior_max_sequence_guardrail_rerun\\fc005",
+  "row_counts": {
+    "inner_sweep": 900,
+    "parameter_selection": 150,
+    "paired_outer_sequence_metrics": 6000
+  },
+  "metadata_maximum_single_sequence_false_correction_increase": 0.01,
+  "inner_sweep_second_order_temporal_weights": [
+    0.1,
+    0.5
+  ],
+  "smallest_positive_temporal_weight_tested": 0.1,
+  "smaller_positive_temporal_weight_tested": false,
+  "condition_summaries": {
+    "blur": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "blur",
+        "candidate_pairs": 60,
+        "feasible_pairs": 53,
+        "feasible_fraction": 0.8833333333333333,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 0,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 7,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "false_correction_max_single_sequence": 7
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 7
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "blur",
+        "candidate_pairs": 120,
+        "feasible_pairs": 0,
+        "feasible_fraction": 0.0,
+        "temporal_weights": [
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.030534351145038163,
+        "minimum_max_delta_excess_over_allowance": 0.02053435114503816,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 37,
+          "macro_coverage": 0,
+          "macro_false_correction": 120,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 59,
+          "false_correction_q90_tail": 120,
+          "false_correction_max_single_sequence": 120,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {},
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 61
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 37
+          },
+          {
+            "failed_guardrails": "macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 22
+          }
+        ]
+      }
+    },
+    "clean": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "clean",
+        "candidate_pairs": 60,
+        "feasible_pairs": 60,
+        "feasible_fraction": 1.0,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 0,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 0,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {},
+        "most_common_failure_combinations": []
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "clean",
+        "candidate_pairs": 120,
+        "feasible_pairs": 7,
+        "feasible_fraction": 0.058333333333333334,
+        "temporal_weights": [
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.007100591715976337,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 54,
+          "macro_coverage": 0,
+          "macro_false_correction": 63,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 60,
+          "false_correction_q90_tail": 81,
+          "false_correction_max_single_sequence": 113,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "false_correction_max_single_sequence": 32
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 54
+          },
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 32
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 18
+          },
+          {
+            "failed_guardrails": "macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 6
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 3
+          }
+        ]
+      }
+    },
+    "low_resolution": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "low_resolution",
+        "candidate_pairs": 60,
+        "feasible_pairs": 52,
+        "feasible_fraction": 0.8666666666666667,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 0,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 8,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "false_correction_max_single_sequence": 8
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 8
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "low_resolution",
+        "candidate_pairs": 120,
+        "feasible_pairs": 0,
+        "feasible_fraction": 0.0,
+        "temporal_weights": [
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.05376344086021505,
+        "minimum_max_delta_excess_over_allowance": 0.043763440860215046,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 60,
+          "macro_coverage": 0,
+          "macro_false_correction": 120,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 60,
+          "false_correction_q90_tail": 120,
+          "false_correction_max_single_sequence": 120,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {},
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 60
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 60
+          }
+        ]
+      }
+    },
+    "missing_pose_observations": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "missing_pose_observations",
+        "candidate_pairs": 60,
+        "feasible_pairs": 57,
+        "feasible_fraction": 0.95,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 0,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 3,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "false_correction_max_single_sequence": 3
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 3
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "missing_pose_observations",
+        "candidate_pairs": 120,
+        "feasible_pairs": 0,
+        "feasible_fraction": 0.0,
+        "temporal_weights": [
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.015000000000000001,
+        "minimum_max_delta_excess_over_allowance": 0.005000000000000001,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 10,
+          "macro_coverage": 0,
+          "macro_false_correction": 115,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 0,
+          "pck_q10_tail": 25,
+          "false_correction_q90_tail": 119,
+          "false_correction_max_single_sequence": 120,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "false_correction_max_single_sequence": 1
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 88
+          },
+          {
+            "failed_guardrails": "macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 17
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 8
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 4
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 2
+          },
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          }
+        ]
+      }
+    },
+    "occlusion": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "occlusion",
+        "candidate_pairs": 60,
+        "feasible_pairs": 9,
+        "feasible_fraction": 0.15,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 0,
+          "macro_coverage": 0,
+          "macro_false_correction": 4,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 42,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 15,
+          "false_correction_max_single_sequence": 29,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 22,
+          "false_correction_max_single_sequence": 2
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 22
+          },
+          {
+            "failed_guardrails": "sequence_tail_support + false_correction_max_single_sequence",
+            "candidate_pairs": 11
+          },
+          {
+            "failed_guardrails": "sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 6
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 6
+          },
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 2
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 2
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "occlusion",
+        "candidate_pairs": 120,
+        "feasible_pairs": 0,
+        "feasible_fraction": 0.0,
+        "temporal_weights": [
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.1,
+        "minimum_max_delta_excess_over_allowance": 0.09000000000000001,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 61,
+          "macro_coverage": 0,
+          "macro_false_correction": 120,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 84,
+          "pck_q10_tail": 76,
+          "false_correction_q90_tail": 120,
+          "false_correction_max_single_sequence": 120,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {},
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 42
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 32
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 19
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 12
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 10
+          },
+          {
+            "failed_guardrails": "macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 5
+          }
+        ]
+      }
+    }
+  },
+  "selection_status_counts": {
+    "no_feasible_parameter_pair": 143,
+    "selected_or_legacy_blank": 7
+  },
+  "selected_second_order_weight_counts": {
+    "blank": 143,
+    "0.1": 7
+  },
+  "positive_second_order_selections": [
+    {
+      "outer_heldout_sequence": "0447",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0755",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1033",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1052",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1639",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2104",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2317",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    }
+  ],
+  "outer_sequence_delta_comparison": "nested_pattern_second_order_minus_nested_first_order_matched_rho",
+  "outer_sequence_delta_warning": "The paired_by_sequence file stores outer held-out sequence deltas for the final selected setting. It does not reveal which inner validation sequence attained false_correction_delta_max for each candidate.",
+  "missing_diagnostic_warning": "The current inner_sweep CSV stores false_correction_delta_max but not its argmax validation-sequence ID or per-validation-sequence false-correction deltas. Exact inner offender attribution therefore cannot be reconstructed from the published fc005 artifacts. The evaluator must be instrumented and rerun to obtain it.",
+  "next_experiment_recommendation": "Add positive temporal weights below the current minimum (for example 0.025 and 0.05) to a predeclared grid, and emit an inner-validation per-sequence false-correction audit table including the argmax sequence ID. Retain the existing guardrails; do not loosen them based on this audit."
+}
