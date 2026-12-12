@@ -9,7 +9,7 @@ Default input:
   research_results/pattern_prior_max_sequence_guardrail_rerun/fc005
 
 Default output:
-  research_results/pattern_prior_max_sequence_guardrail_rerun/fc005/feasibility_audit_v1
+  research_results/pattern_prior_max_sequence_guardrail_rerun/fc005/feasibility_audit_v2
 """
 from __future__ import annotations
 
@@ -38,6 +38,17 @@ OUTER_METRICS = (
     "velocity_error_norm_s",
     "acceleration_error_norm_s2",
 )
+
+# Direction is explicit. Repair fraction is descriptive, not a quality metric.
+METRIC_DIRECTIONS = {
+    "false_correction_rate": "lower_is_better",
+    "pck_torso_0.20": "higher_is_better",
+    "mean_error_norm": "lower_is_better",
+    "repair_fraction": "descriptive_only",
+    "temporal_jitter_norm_s2": "lower_is_better",
+    "velocity_error_norm_s": "lower_is_better",
+    "acceleration_error_norm_s2": "lower_is_better",
+}
 
 # Ordered names make failure attribution comparable across conditions.
 GUARDRAILS = (
@@ -157,11 +168,11 @@ def main() -> int:
         "--out",
         type=Path,
         default=None,
-        help="New output directory. Defaults to INPUT/feasibility_audit_v1.",
+        help="New output directory. Defaults to INPUT/feasibility_audit_v2.",
     )
     args = parser.parse_args()
     input_dir = args.input.resolve()
-    output_dir = (args.out or (input_dir / "feasibility_audit_v1")).resolve()
+    output_dir = (args.out or (input_dir / "feasibility_audit_v2")).resolve()
     if output_dir.exists():
         fail(f"Output already exists; refusing to overwrite: {output_dir}")
 
@@ -278,6 +289,9 @@ def main() -> int:
                 "failed_guardrails": ";".join(failed),
                 "n_failed_guardrails": len(failed),
                 "false_correction_delta_max": number(row, "false_correction_delta_max"),
+                "false_correction_delta_max_sequence_ids": row.get(
+                    "false_correction_delta_max_sequence_ids", ""
+                ),
                 "false_correction_max_ceiling": ceiling,
                 "false_correction_delta_q90": q90,
                 "false_correction_tail_ceiling": number(row, "false_correction_tail_ceiling"),
@@ -321,13 +335,16 @@ def main() -> int:
                 "n_outer_sequences": len(vals_only),
                 "mean_delta": statistics.mean(vals_only),
                 "median_delta": statistics.median(vals_only),
-                "improved_count": sum(v < -1e-12 for v in vals_only),
-                "unchanged_count": sum(abs(v) <= 1e-12 for v in vals_only),
-                "worsened_count": sum(v > 1e-12 for v in vals_only),
-                "worst_sequence": max(finite, key=lambda x: x[1])[0],
-                "worst_delta": max(vals_only),
-                "best_sequence": min(finite, key=lambda x: x[1])[0],
-                "best_delta": min(vals_only),
+                "metric_direction": METRIC_DIRECTIONS.get(
+                    metric, "descriptive_only"
+                ),
+                "positive_delta_count": sum(v > 1e-12 for v in vals_only),
+                "zero_delta_count": sum(abs(v) <= 1e-12 for v in vals_only),
+                "negative_delta_count": sum(v < -1e-12 for v in vals_only),
+                "max_delta_sequence": max(finite, key=lambda x: x[1])[0],
+                "max_delta": max(vals_only),
+                "min_delta_sequence": min(finite, key=lambda x: x[1])[0],
+                "min_delta": min(vals_only),
             })
 
     # Summarize which conditions/LOSO outer folds accepted a positive lambda.
@@ -357,6 +374,9 @@ def main() -> int:
     guardrail_max = metadata.get("guardrails", {}).get(
         "maximum_single_sequence_false_correction_increase"
     )
+    inner_argmax_ids_available = (
+        "false_correction_delta_max_sequence_ids" in inner_rows[0]
+    )
 
     report = {
         "status": "PASS",
@@ -379,14 +399,17 @@ def main() -> int:
         "selected_second_order_weight_counts": dict(selected_weights),
         "positive_second_order_selections": positive_selected_rows,
         "outer_sequence_delta_comparison": COMPARISON,
+        "outer_metric_delta_directions": METRIC_DIRECTIONS,
         "outer_sequence_delta_warning": (
             "The paired_by_sequence file stores outer held-out sequence deltas for the final selected setting. "
             "It does not reveal which inner validation sequence attained false_correction_delta_max for each candidate."
         ),
+        "inner_argmax_sequence_ids_available": inner_argmax_ids_available,
         "missing_diagnostic_warning": (
-            "The current inner_sweep CSV stores false_correction_delta_max but not its argmax validation-sequence ID "
-            "or per-validation-sequence false-correction deltas. Exact inner offender attribution therefore cannot "
-            "be reconstructed from the published fc005 artifacts. The evaluator must be instrumented and rerun to obtain it."
+            "The inner sweep contains the maximum false-correction delta and its tied validation-sequence IDs."
+            if inner_argmax_ids_available else
+            "The input inner_sweep CSV stores false_correction_delta_max but not its argmax validation-sequence IDs. "
+            "Exact inner offender attribution requires rerunning the instrumented evaluator."
         ),
         "next_experiment_recommendation": (
             "Add positive temporal weights below the current minimum (for example 0.025 and 0.05) to a predeclared grid, "
@@ -411,7 +434,10 @@ def main() -> int:
     print("Second-order weights tested:", second_lambdas)
     print("Max single-sequence false-correction allowance:", guardrail_max)
     print("Positive second-order selections:", len(positive_selected_rows), "/", len(selection_rows))
-    print("Exact inner validation offender IDs: not present in source CSV; see JSON warning.")
+    print(
+        "Inner argmax validation sequence IDs:",
+        "available in inner sweep" if inner_argmax_ids_available else "not present; rerun instrumented evaluator",
+    )
     for condition in sorted(all_condition_summaries):
         second = all_condition_summaries[condition].get("second_order", {})
         print(

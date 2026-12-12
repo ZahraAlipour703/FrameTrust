@@ -360,6 +360,23 @@ def _sequence_tail_metrics(
     )
     false_delta = false_delta[np.isfinite(false_delta.to_numpy(dtype=float))]
 
+    # Record every validation sequence tied for the largest paired increase.
+    # This is diagnostic only; it does not alter feasibility or selection.
+    if len(false_delta):
+        false_delta_values = false_delta.to_numpy(dtype=float)
+        false_delta_max = float(np.max(false_delta_values))
+        max_sequence_mask = np.isclose(
+            false_delta_values, false_delta_max, rtol=0.0, atol=1e-12
+        )
+        false_delta_max_sequences = sorted(
+            paired.loc[
+                false_delta.index[max_sequence_mask], "sequence"
+            ].astype(str).unique().tolist()
+        )
+    else:
+        false_delta_max = float("nan")
+        false_delta_max_sequences = []
+
     return {
         "pck_delta_q10": (
             float(np.quantile(pck_delta, 0.10)) if len(pck_delta) else float("nan")
@@ -376,8 +393,12 @@ def _sequence_tail_metrics(
             if len(false_delta)
             else float("nan")
         ),
-        "false_correction_delta_max": (
-            float(false_delta.max()) if len(false_delta) else float("nan")
+        "false_correction_delta_max": false_delta_max,
+        "false_correction_delta_max_sequence_ids": ";".join(
+            false_delta_max_sequences
+        ),
+        "false_correction_delta_max_sequence_count": len(
+            false_delta_max_sequences
         ),
         "n_paired_sequences_false_correction_tail": int(len(false_delta)),
         "false_correction_tail_support_fraction": (
@@ -1324,6 +1345,13 @@ def main() -> int:
             "inner sweep records per-metric valid and total sequence counts "
             "for each parameter pair, plus fixed-margin baseline counts; "
             "selection means retain the existing NaN-skipping sequence-macro behavior"
+        ),
+        "inner_false_correction_argmax": (
+            "For each outer-held-out sequence, condition, temporal weight and "
+            "switch penalty, the inner sweep records all validation sequence IDs "
+            "tied for the maximum paired false-correction-rate increase versus "
+            "the fixed-margin spatial-only baseline; diagnostic only, not used "
+            "to alter parameter selection."
         ),
         "guardrails": {
             "pck_tolerance": args.pck_tolerance,
