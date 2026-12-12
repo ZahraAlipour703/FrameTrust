@@ -1,0 +1,11 @@
+﻿selection_kind,condition,candidate_pairs,feasible_pairs,feasible_fraction,temporal_weights,switch_penalties,max_single_sequence_allowance,minimum_observed_validation_sequence_max_delta,minimum_max_delta_excess_over_allowance
+first_order,blur,60,53,0.8833333333333333,[0.0],"[0.0, 0.005]",0.01,0.0,0.0
+first_order,clean,60,60,1.0,[0.0],"[0.0, 0.005]",0.01,0.0,0.0
+first_order,low_resolution,60,52,0.8666666666666667,[0.0],"[0.0, 0.005]",0.01,0.0,0.0
+first_order,missing_pose_observations,60,57,0.95,[0.0],"[0.0, 0.005]",0.01,0.0,0.0
+first_order,occlusion,60,9,0.15,[0.0],"[0.0, 0.005]",0.01,0.0,0.0
+second_order,blur,120,0,0.0,"[0.1, 0.5]","[0.0, 0.005]",0.01,0.030534351145038163,0.02053435114503816
+second_order,clean,120,7,0.058333333333333334,"[0.1, 0.5]","[0.0, 0.005]",0.01,0.007100591715976337,0.0
+second_order,low_resolution,120,0,0.0,"[0.1, 0.5]","[0.0, 0.005]",0.01,0.05376344086021505,0.043763440860215046
+second_order,missing_pose_observations,120,0,0.0,"[0.1, 0.5]","[0.0, 0.005]",0.01,0.015000000000000001,0.005000000000000001
+second_order,occlusion,120,0,0.0,"[0.1, 0.5]","[0.0, 0.005]",0.01,0.1,0.09000000000000001
