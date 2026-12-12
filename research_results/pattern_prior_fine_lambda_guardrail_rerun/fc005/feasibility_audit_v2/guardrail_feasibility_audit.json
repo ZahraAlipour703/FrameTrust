@@ -1,0 +1,973 @@
+{
+  "status": "PASS",
+  "scope": "Post-hoc audit of the published fc005 result tables; no model retraining or inference.",
+  "source_directory": "D:\\zra\\PROJECTS\\Github\\FrameTrust\\research_results\\pattern_prior_fine_lambda_guardrail_rerun\\fc005",
+  "row_counts": {
+    "inner_sweep": 1500,
+    "parameter_selection": 150,
+    "paired_outer_sequence_metrics": 6000
+  },
+  "metadata_maximum_single_sequence_false_correction_increase": 0.01,
+  "inner_sweep_second_order_temporal_weights": [
+    0.025,
+    0.05,
+    0.1,
+    0.5
+  ],
+  "smallest_positive_temporal_weight_tested": 0.025,
+  "smaller_positive_temporal_weight_tested": false,
+  "condition_summaries": {
+    "blur": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "blur",
+        "candidate_pairs": 60,
+        "feasible_pairs": 22,
+        "feasible_fraction": 0.36666666666666664,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": -0.008695652173913042,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 0,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 38,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 0,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 38
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 38
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "blur",
+        "candidate_pairs": 240,
+        "feasible_pairs": 46,
+        "feasible_fraction": 0.19166666666666668,
+        "temporal_weights": [
+          0.025,
+          0.05,
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": -0.00392156862745098,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 43,
+          "macro_coverage": 0,
+          "macro_false_correction": 94,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 152,
+          "pck_q10_tail": 29,
+          "false_correction_q90_tail": 111,
+          "false_correction_max_single_sequence": 116,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "false_correction_max_single_sequence": 4,
+          "sequence_tail_support": 78
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 78
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 34
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 17
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 17
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 12
+          },
+          {
+            "failed_guardrails": "sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 11
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 11
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 6
+          }
+        ]
+      }
+    },
+    "clean": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "clean",
+        "candidate_pairs": 60,
+        "feasible_pairs": 28,
+        "feasible_fraction": 0.4666666666666667,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": -0.0031446540880503138,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 2,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 32,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 0,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 30
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 30
+          },
+          {
+            "failed_guardrails": "macro_pck + sequence_tail_support",
+            "candidate_pairs": 2
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "clean",
+        "candidate_pairs": 240,
+        "feasible_pairs": 78,
+        "feasible_fraction": 0.325,
+        "temporal_weights": [
+          0.025,
+          0.05,
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": -0.009999999999999998,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 46,
+          "macro_coverage": 0,
+          "macro_false_correction": 58,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 128,
+          "pck_q10_tail": 25,
+          "false_correction_q90_tail": 68,
+          "false_correction_max_single_sequence": 68,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 88
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 88
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 15
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 12
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 10
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 9
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 7
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 6
+          },
+          {
+            "failed_guardrails": "macro_pck + sequence_tail_support",
+            "candidate_pairs": 6
+          }
+        ]
+      }
+    },
+    "low_resolution": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "low_resolution",
+        "candidate_pairs": 60,
+        "feasible_pairs": 18,
+        "feasible_fraction": 0.3,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": -0.005780346820809248,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 1,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 42,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 0,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 41
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 41
+          },
+          {
+            "failed_guardrails": "macro_pck + sequence_tail_support",
+            "candidate_pairs": 1
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "low_resolution",
+        "candidate_pairs": 240,
+        "feasible_pairs": 19,
+        "feasible_fraction": 0.07916666666666666,
+        "temporal_weights": [
+          0.025,
+          0.05,
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 46,
+          "macro_coverage": 0,
+          "macro_false_correction": 124,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 168,
+          "pck_q10_tail": 33,
+          "false_correction_q90_tail": 140,
+          "false_correction_max_single_sequence": 142,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 78,
+          "false_correction_max_single_sequence": 2
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 78
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 48
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 29
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 21
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 13
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 11
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 10
+          },
+          {
+            "failed_guardrails": "sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 5
+          }
+        ]
+      }
+    },
+    "missing_pose_observations": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "missing_pose_observations",
+        "candidate_pairs": 60,
+        "feasible_pairs": 34,
+        "feasible_fraction": 0.5666666666666667,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 0,
+          "macro_coverage": 0,
+          "macro_false_correction": 0,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 26,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 0,
+          "false_correction_max_single_sequence": 0,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 26
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 26
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "missing_pose_observations",
+        "candidate_pairs": 240,
+        "feasible_pairs": 59,
+        "feasible_fraction": 0.24583333333333332,
+        "temporal_weights": [
+          0.025,
+          0.05,
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 21,
+          "macro_coverage": 0,
+          "macro_false_correction": 64,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 104,
+          "pck_q10_tail": 16,
+          "false_correction_q90_tail": 109,
+          "false_correction_max_single_sequence": 126,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 55,
+          "false_correction_max_single_sequence": 12
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 55
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 29
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 23
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 20
+          },
+          {
+            "failed_guardrails": "sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 16
+          },
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 12
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 10
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 6
+          }
+        ]
+      }
+    },
+    "occlusion": {
+      "first_order": {
+        "selection_kind": "first_order",
+        "condition": "occlusion",
+        "candidate_pairs": 60,
+        "feasible_pairs": 15,
+        "feasible_fraction": 0.25,
+        "temporal_weights": [
+          0.0
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": 0.0,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 1,
+          "macro_coverage": 12,
+          "macro_false_correction": 4,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 42,
+          "pck_q10_tail": 0,
+          "false_correction_q90_tail": 5,
+          "false_correction_max_single_sequence": 6,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 28,
+          "false_correction_max_single_sequence": 1
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 28
+          },
+          {
+            "failed_guardrails": "macro_coverage + sequence_tail_support",
+            "candidate_pairs": 11
+          },
+          {
+            "failed_guardrails": "macro_coverage + macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          },
+          {
+            "failed_guardrails": "false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          },
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          },
+          {
+            "failed_guardrails": "false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 1
+          }
+        ]
+      },
+      "second_order": {
+        "selection_kind": "second_order",
+        "condition": "occlusion",
+        "candidate_pairs": 240,
+        "feasible_pairs": 1,
+        "feasible_fraction": 0.004166666666666667,
+        "temporal_weights": [
+          0.025,
+          0.05,
+          0.1,
+          0.5
+        ],
+        "switch_penalties": [
+          0.0,
+          0.005
+        ],
+        "max_single_sequence_allowance": 0.01,
+        "minimum_observed_validation_sequence_max_delta": -0.00507614213197969,
+        "minimum_max_delta_excess_over_allowance": 0.0,
+        "failed_candidate_count_by_guardrail": {
+          "macro_pck": 69,
+          "macro_coverage": 48,
+          "macro_false_correction": 179,
+          "macro_temporal_support": 0,
+          "sequence_tail_support": 168,
+          "pck_q10_tail": 42,
+          "false_correction_q90_tail": 189,
+          "false_correction_max_single_sequence": 190,
+          "finite_acceleration_objective": 0
+        },
+        "sole_blocker_count": {
+          "sequence_tail_support": 32
+        },
+        "most_common_failure_combinations": [
+          {
+            "failed_guardrails": "macro_false_correction + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 49
+          },
+          {
+            "failed_guardrails": "macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 46
+          },
+          {
+            "failed_guardrails": "sequence_tail_support",
+            "candidate_pairs": 32
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 21
+          },
+          {
+            "failed_guardrails": "macro_coverage + macro_false_correction + sequence_tail_support + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 17
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 17
+          },
+          {
+            "failed_guardrails": "macro_coverage + sequence_tail_support",
+            "candidate_pairs": 15
+          },
+          {
+            "failed_guardrails": "macro_pck + macro_false_correction + sequence_tail_support + pck_q10_tail + false_correction_q90_tail + false_correction_max_single_sequence",
+            "candidate_pairs": 13
+          }
+        ]
+      }
+    }
+  },
+  "selection_status_counts": {
+    "selected_or_legacy_blank": 50,
+    "no_feasible_parameter_pair": 100
+  },
+  "selected_second_order_weight_counts": {
+    "0.05": 10,
+    "0.1": 26,
+    "blank": 100,
+    "0.025": 12,
+    "0.5": 2
+  },
+  "positive_second_order_selections": [
+    {
+      "outer_heldout_sequence": "0102",
+      "condition": "clean",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0137",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0447",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0755",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0757",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0793",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1030",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1052",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1132",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1167",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1600",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1893",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2104",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2157",
+      "condition": "clean",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0102",
+      "condition": "blur",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0137",
+      "condition": "blur",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0238",
+      "condition": "blur",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0273",
+      "condition": "blur",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0440",
+      "condition": "blur",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0673",
+      "condition": "blur",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0755",
+      "condition": "blur",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0757",
+      "condition": "blur",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1409",
+      "condition": "blur",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1893",
+      "condition": "blur",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2317",
+      "condition": "blur",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0102",
+      "condition": "low_resolution",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0440",
+      "condition": "low_resolution",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0673",
+      "condition": "low_resolution",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0757",
+      "condition": "low_resolution",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0793",
+      "condition": "low_resolution",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1810",
+      "condition": "low_resolution",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2317",
+      "condition": "low_resolution",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1903",
+      "condition": "occlusion",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0238",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.5,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0273",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0447",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0673",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "0757",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1030",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1033",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1052",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1132",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1427",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1639",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.05,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1797",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.5,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1893",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "1903",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2062",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2104",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.025,
+      "selected_switch_penalty": 0.005,
+      "second_selection_status": "selected_or_legacy_blank"
+    },
+    {
+      "outer_heldout_sequence": "2317",
+      "condition": "missing_pose_observations",
+      "selected_temporal_weight": 0.1,
+      "selected_switch_penalty": 0.0,
+      "second_selection_status": "selected_or_legacy_blank"
+    }
+  ],
+  "outer_sequence_delta_comparison": "nested_pattern_second_order_minus_nested_first_order_matched_rho",
+  "outer_metric_delta_directions": {
+    "false_correction_rate": "lower_is_better",
+    "pck_torso_0.20": "higher_is_better",
+    "mean_error_norm": "lower_is_better",
+    "repair_fraction": "descriptive_only",
+    "temporal_jitter_norm_s2": "lower_is_better",
+    "velocity_error_norm_s": "lower_is_better",
+    "acceleration_error_norm_s2": "lower_is_better"
+  },
+  "outer_sequence_delta_warning": "The paired_by_sequence file stores outer held-out sequence deltas for the final selected setting. It does not reveal which inner validation sequence attained false_correction_delta_max for each candidate.",
+  "inner_argmax_sequence_ids_available": true,
+  "missing_diagnostic_warning": "The inner sweep contains the maximum false-correction delta and its tied validation-sequence IDs.",
+  "next_experiment_recommendation": "Add positive temporal weights below the current minimum (for example 0.025 and 0.05) to a predeclared grid, and emit an inner-validation per-sequence false-correction audit table including the argmax sequence ID. Retain the existing guardrails; do not loosen them based on this audit."
+}
