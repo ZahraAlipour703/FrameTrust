@@ -70,3 +70,40 @@ def test_invalid_inputs_are_rejected():
         route_candidate_sequence_second_order(
             np.zeros((3, 1, 2)), ["raw", "repair"], pattern_penalty=-0.1
         )
+
+
+def test_dynamic_program_matches_brute_force_global_optimum():
+    from itertools import product
+
+    rng = np.random.default_rng(42)
+    for n_frames, n_candidates in ((3, 2), (4, 2), (3, 3), (5, 3)):
+        predicted = rng.uniform(0.0, 0.4, size=(n_frames, 2, n_candidates))
+        margin = 0.025
+        penalty = 0.07
+        routed = route_candidate_sequence_second_order(
+            predicted,
+            ["raw", *[f"c{i}" for i in range(1, n_candidates)]],
+            min_predicted_gain=margin,
+            pattern_penalty=penalty,
+        )
+        unary = predicted.copy()
+        unary[..., 1:] += margin
+        unary = np.nan_to_num(unary, nan=1.0, posinf=1.0, neginf=0.0)
+        for joint in range(predicted.shape[1]):
+            possible_costs = []
+            for path in product(range(n_candidates), repeat=n_frames):
+                cost = sum(unary[t, joint, path[t]] for t in range(n_frames))
+                cost += penalty * sum(
+                    path[t - 2] != path[t - 1] and path[t - 1] != path[t]
+                    for t in range(2, n_frames)
+                )
+                possible_costs.append(float(cost))
+            minimum = min(possible_costs)
+            actual_cost = sum(
+                unary[t, joint, routed[t, joint]] for t in range(n_frames)
+            ) + penalty * sum(
+                routed[t - 2, joint] != routed[t - 1, joint]
+                and routed[t - 1, joint] != routed[t, joint]
+                for t in range(2, n_frames)
+            )
+            assert np.isclose(actual_cost, minimum)
