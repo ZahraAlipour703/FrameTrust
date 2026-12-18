@@ -292,9 +292,9 @@ def main() -> int:
     point_rows: list[dict[str, Any]] = []
     reconstruction_checks: list[dict[str, Any]] = []
 
-    # The original evaluator numbers conditions from one and uses the same
+    # Match the original evaluator's zero-based condition index and its
     # condition-specific seed offsets for pattern-center sampling and folds.
-    for condition_idx, condition in enumerate(conditions, start=1):
+    for condition_idx, condition in enumerate(conditions):
         condition_cases = cases_df[cases_df["condition"].eq(condition)]
         if condition_cases.empty:
             continue
