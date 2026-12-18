@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/sequence-crossfit-selective-repair
+      - feat/second-order-pattern-routing
   pull_request:
     branches:
       - main
