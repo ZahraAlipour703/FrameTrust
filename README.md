@@ -96,6 +96,29 @@ python scripts/sweep_repair.py --landmarks-dir outputs/annotated_upper_body_v2 -
 The sweep reports temporal jitter only for the selected anatomical profile, alongside ground-truth error, prediction coverage, and PCK.
 The smoothing sweep also reports common-support localization error/PCK: these metrics compare each repair output only on labeled joints where the raw detector had finite coordinates. Overall ground-truth PCK and prediction coverage remain reported separately to account for repaired/missing predictions. It evaluates the current smoothing strengths (`alpha_low=0.20`, `alpha_high=0.75`) and three progressively weaker-smoothing settings. Treat this as an exploratory ablation; five labeled frames from one clip are not enough to claim general performance. Prefer settings that reduce profile-specific jitter without worsening manual-label error or PCK, then validate the selected setting on more labeled frames or other clips.
 
+## Final Penn Action test evaluation (frozen protocol)
+
+The final official-split evaluation is implemented in \`scripts/final_official_evaluation.py\` and is deliberately split into three separate commands:
+
+1. \`fit\` performs action-balanced three-fold cross-validation using the existing 30-sequence, official-training feature cache. It selects the first- and second-order routing settings using training-only labels, then refits the spatial predictor and temporal pattern prior on all 30 selected training sequences.
+2. \`infer\` applies those frozen models to every sequence in the official Penn Action test split. Split discovery reads only the MAT metadata fields \`train\` and \`nframes\`; the test annotation arrays \`x\`, \`y\`, \`visibility\`, \`bbox\`, and \`action\` are not loaded. Candidate poses, predictions, and routing choices are saved before scoring.
+3. \`score\` is the only command that opens test annotation arrays. It scores the already-frozen predictions and writes sequence-level metrics and paired sequence-bootstrap intervals. It refuses to score until inference is marked complete and refuses a second scoring pass in the same output directory.
+
+The 30 training feature caches are reused. The script verifies their configuration signature against the recorded run metadata and fails rather than silently reusing an incompatible cache. MediaPipe inference is not repeated on those 30 training sequences.
+
+From the repository root, on the environment that contains the Penn Action dataset and the verified cache:
+
+\`\`\`powershell
+git pull --ff-only origin feat/sequence-crossfit-selective-repair
+python scripts/final_official_evaluation.py fit
+python scripts/final_official_evaluation.py infer
+python scripts/final_official_evaluation.py score
+\`\`\`
+
+The default paths are \`outputs/selective_repair_crossfit\` for the existing development cache, \`data/external/Penn_Action\` for the dataset, and \`outputs/final_official_evaluation\` for frozen models, test predictions, and results. Do not run \`score\` until \`infer\` reports that every test-sequence/condition prediction file has been validated. Do not use the official test results to change the model, parameter grid, guardrails, preprocessing, or evaluation protocol.
+
+This experiment trains on a selected 30-sequence subset of Penn Action's official training split, not the entire official training set. Temporal annotations are evaluation targets, not biomechanical ground truth. The routing objective is offline/non-causal.
+
 ## Limitations
 
 - The default occlusion is a synthetic black rectangle, not realistic object/person occlusion.
