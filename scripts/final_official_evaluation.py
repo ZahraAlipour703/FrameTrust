@@ -199,6 +199,12 @@ def _load_final_model(
     return arrays, fit_metadata["selected_parameters"][condition]
 
 
+def _cache_signature(config: dict[str, Any]) -> str:
+    # Match the original cache writer exactly: json.dumps default separators.
+    encoded = json.dumps(config, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _validate_cache_signature(
     source_metadata: dict[str, Any],
     dataset_root: Path,
@@ -211,7 +217,7 @@ def _validate_cache_signature(
     config = _cache_configuration(
         dataset_root, selected, conditions, names, mediapipe_version
     )
-    observed = _sha256_json(config)
+    observed = _cache_signature(config)
     if observed != expected:
         raise ValueError(
             "The reconstructed preprocessing configuration does not match the "
@@ -240,6 +246,10 @@ def fit_final_models(args: argparse.Namespace) -> int:
         )
 
     source_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not np.isclose(args.fps, PREPROCESSING["fps"], rtol=0.0, atol=1e-12):
+        raise ValueError(
+            "The cached feature pipeline is fixed at 30 FPS; final fitting must use --fps 30."
+        )
     selected = [str(x).zfill(4) for x in source_metadata["selected_sequences"]]
     conditions = list(source_metadata["conditions"])
     names = list(source_metadata["candidate_order"])
@@ -693,7 +703,26 @@ def _load_prediction_file(
         missing = [key for key in required if key not in saved]
         if missing:
             raise ValueError(f"Prediction file {path} lacks keys: {missing}")
-        return {key: saved[key].copy() for key in required}
+        result = {key: saved[key].copy() for key in required}
+    raw = result[f"candidate__{names[0]}"]
+    expected_pose_shape = raw.shape
+    if raw.ndim != 3 or raw.shape[-1] != 2:
+        raise ValueError(f"Malformed candidate pose in {path}")
+    expected_choice_shape = raw.shape[:2]
+    if result["sizes"].shape != (raw.shape[0], 2):
+        raise ValueError(f"Malformed frame-size array in {path}")
+    if result["predicted_errors"].shape != (*expected_choice_shape, len(names)):
+        raise ValueError(f"Malformed predicted-error array in {path}")
+    for key in (
+        "spatial_choices", "first_order_choices",
+        "first_order_matched_rho_choices", "pattern_second_order_choices",
+    ):
+        if result[key].shape != expected_choice_shape:
+            raise ValueError(f"Malformed {key} in {path}")
+    for name in names:
+        if result[f"candidate__{name}"].shape != expected_pose_shape:
+            raise ValueError(f"Candidate array shape mismatch in {path}: {name}")
+    return result
 
 
 def infer_official_test(args: argparse.Namespace) -> int:
@@ -890,7 +919,7 @@ def infer_official_test(args: argparse.Namespace) -> int:
                 "pattern_second_order_choices": second_choices.astype(np.int16),
             }
             for name in names:
-                payload[f"candidate__{name}"] = candidates[name].astype(np.float32)
+                payload[f"candidate__{name}"] = candidates[name].astype(np.float64)
             _atomic_savez(pred_path, **payload)
             processed += 1
             print(
@@ -992,6 +1021,10 @@ def score_official_test(args: argparse.Namespace) -> int:
         )
 
     fit_metadata = json.loads(fit_meta_path.read_text(encoding="utf-8"))
+    if not np.isclose(args.fps, float(fit_metadata["fps_assumed"]), rtol=0.0, atol=1e-12):
+        raise ValueError(
+            f"Scoring FPS ({args.fps}) must match frozen fit FPS ({fit_metadata['fps_assumed']})."
+        )
     inference_metadata = json.loads(inference_meta_path.read_text(encoding="utf-8"))
     if not inference_metadata.get("complete", False):
         raise RuntimeError("Test inference is incomplete; no test annotations will be opened.")
