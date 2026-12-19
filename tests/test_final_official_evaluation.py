@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+from scipy.io import savemat
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "final_official_evaluation.py"
+SPEC = importlib.util.spec_from_file_location("frametrust_final_official_evaluation", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+def test_final_evaluation_script_imports_and_exposes_three_stages():
+    assert callable(MODULE.fit_final_models)
+    assert callable(MODULE.infer_official_test)
+    assert callable(MODULE.score_official_test)
+    assert MODULE.build_parser().parse_args(["infer"]).command == "infer"
+
+
+def test_cache_signature_uses_the_original_json_serialization():
+    import hashlib
+    import json
+
+    config = {
+        "format_version": 1,
+        "selected_sequences": ["0102", "0137"],
+        "threshold": 0.35,
+    }
+    expected = hashlib.sha256(
+        json.dumps(config, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    assert MODULE._cache_signature(config) == expected
+
+
+def test_official_split_scan_loads_only_split_metadata(tmp_path):
+    labels = tmp_path / "labels"
+    labels.mkdir()
+
+    common = {
+        "nframes": np.asarray([[2]], dtype=np.int32),
+        "x": np.zeros((2, 13), dtype=np.float32),
+        "y": np.zeros((2, 13), dtype=np.float32),
+        "visibility": np.ones((2, 13), dtype=np.uint8),
+        "bbox": np.ones((2, 4), dtype=np.float32),
+        "action": np.asarray([list("walk")]),
+    }
+    savemat(labels / "0001.mat", {"train": np.asarray([[1]], dtype=np.uint8), **common})
+    savemat(labels / "0002.mat", {"train": np.asarray([[0]], dtype=np.uint8), **common})
+
+    train_ids, frame_counts, test_ids = MODULE._scan_official_split(tmp_path)
+
+    assert train_ids == ["0001"]
+    assert test_ids == ["0002"]
+    assert frame_counts == {"0001": 2, "0002": 2}
