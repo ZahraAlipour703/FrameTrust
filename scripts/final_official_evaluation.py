@@ -646,10 +646,19 @@ def fit_final_models(args: argparse.Namespace) -> int:
 
 
 def _scan_official_split(dataset_root: Path) -> tuple[list[str], dict[str, int], list[str]]:
-    """Read only the split flag and frame count; never load test annotation arrays."""
+    """Read only the official train flag; obtain frame counts from image files.
+
+    Do not load x/y/visibility/bbox/action or nframes from test MAT files during
+    inference. Frame counts are taken from the JPEG directories, which are the
+    actual inputs to the detector and are independently checked against nframes
+    later, in the separate scoring stage.
+    """
     labels_dir = dataset_root / "labels"
+    frames_root = dataset_root / "frames"
     if not labels_dir.is_dir():
         raise FileNotFoundError(f"Penn Action labels directory not found: {labels_dir}")
+    if not frames_root.is_dir():
+        raise FileNotFoundError(f"Penn Action frames directory not found: {frames_root}")
     train_ids: list[str] = []
     test_ids: list[str] = []
     frame_counts: dict[str, int] = {}
@@ -657,23 +666,35 @@ def _scan_official_split(dataset_root: Path) -> tuple[list[str], dict[str, int],
         sequence = label_path.stem.zfill(4)
         metadata = loadmat(
             str(label_path),
-            variable_names=["train", "nframes"],
-            squeeze_me=False,
+            variable_names=["train"],
+            squeeze_me=True,
         )
-        if "train" not in metadata or "nframes" not in metadata:
+        if "train" not in metadata:
             raise ValueError(
-                f"{label_path.name} lacks train/nframes metadata; cannot establish the official split."
+                f"{label_path.name} lacks the official train split flag."
             )
-        if {"x", "y", "visibility", "bbox", "action"} & set(metadata):
-            raise RuntimeError(
-                "Split scan unexpectedly loaded annotation arrays. Stop before inference."
+        train_value = np.asarray(metadata["train"])
+        if train_value.size != 1 or train_value.dtype.kind not in "biuf":
+            raise ValueError(
+                f"Cannot interpret official train flag in {label_path.name}: "
+                f"shape={train_value.shape}, dtype={train_value.dtype}, value={train_value!r}"
             )
-        train_flag = int(as_scalar(metadata["train"]))
-        nframes = int(as_scalar(metadata["nframes"]))
-        if train_flag not in (0, 1) or nframes < 1:
-            raise ValueError(f"Invalid split metadata in {label_path.name}")
-        frame_counts[sequence] = nframes
-        (train_ids if train_flag == 1 else test_ids).append(sequence)
+        train_number = float(train_value.reshape(-1)[0])
+        if not np.isfinite(train_number) or train_number not in (0.0, 1.0):
+            raise ValueError(
+                f"Invalid official train flag in {label_path.name}: {train_number!r}; "
+                "expected 1=train or 0=test."
+            )
+        frame_dir = frames_root / sequence
+        if not frame_dir.is_dir():
+            raise FileNotFoundError(f"Missing frame directory for sequence {sequence}: {frame_dir}")
+        frames = sorted(frame_dir.glob("*.jpg"), key=lambda p: int(p.stem))
+        if not frames:
+            raise ValueError(f"No JPG frames found for sequence {sequence}.")
+        if any(not path.stem.isdigit() for path in frames):
+            raise ValueError(f"Non-numeric frame filename in sequence {sequence}.")
+        frame_counts[sequence] = len(frames)
+        (train_ids if int(train_number) == 1 else test_ids).append(sequence)
     if not test_ids:
         raise RuntimeError("No official test sequences were discovered.")
     if set(train_ids) & set(test_ids):
@@ -779,7 +800,7 @@ def infer_official_test(args: argparse.Namespace) -> int:
         "fit_fingerprint": fit_fingerprint,
         "test_sequences": test_ids,
         "n_test_sequences": len(test_ids),
-        "test_frame_counts_from_split_metadata": frame_counts,
+        "test_frame_counts_from_frame_directories": frame_counts,
         "conditions": conditions,
         "candidate_order": names,
         "annotation_variables_loaded_during_inference": ["train", "nframes"],
@@ -1040,7 +1061,7 @@ def score_official_test(args: argparse.Namespace) -> int:
     test_ids = list(inference_metadata["test_sequences"])
     frame_counts = {
         str(k): int(v)
-        for k, v in inference_metadata["test_frame_counts_from_split_metadata"].items()
+        for k, v in inference_metadata["test_frame_counts_from_frame_directories"].items()
     }
     prediction_dir = fit_dir / "official_test_predictions"
     sequence_rows: list[dict[str, Any]] = []
