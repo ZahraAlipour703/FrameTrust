@@ -56,7 +56,7 @@ def test_official_split_scan_loads_only_split_metadata(tmp_path):
         "action": np.asarray([list("walk")]),
     }
     savemat(labels / "0001.mat", {"train": np.asarray([[1]], dtype=np.uint8), **common})
-    savemat(labels / "0002.mat", {"train": np.asarray([[0]], dtype=np.uint8), **common})
+    savemat(labels / "0002.mat", {"train": np.asarray([[-1]], dtype=np.int8), **common})
 
     train_ids, frame_counts, test_ids = MODULE._scan_official_split(tmp_path)
 
