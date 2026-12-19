@@ -680,10 +680,12 @@ def _scan_official_split(dataset_root: Path) -> tuple[list[str], dict[str, int],
                 f"shape={train_value.shape}, dtype={train_value.dtype}, value={train_value!r}"
             )
         train_number = float(train_value.reshape(-1)[0])
-        if not np.isfinite(train_number) or train_number not in (0.0, 1.0):
+        # Penn Action uses +1 for official training sequences and -1 for test sequences.
+        # Reference loaders implement this convention as bool(train + 1).
+        if not np.isfinite(train_number) or train_number not in (-1.0, 1.0):
             raise ValueError(
                 f"Invalid official train flag in {label_path.name}: {train_number!r}; "
-                "expected 1=train or 0=test."
+                "expected +1=train or -1=test."
             )
         frame_dir = frames_root / sequence
         if not frame_dir.is_dir():
@@ -1016,9 +1018,9 @@ def _load_test_ground_truth(
         raise ValueError(f"{label_path.name} lacks annotation fields: {sorted(missing)}")
     train_flag = int(as_scalar(labels["train"]))
     nframes = int(as_scalar(labels["nframes"]))
-    if train_flag != 0:
+    if train_flag != -1:
         raise ValueError(
-            f"Scoring expected official test sequence {sequence} with train=0; found {train_flag}."
+            f"Scoring expected official test sequence {sequence} with train=-1; found {train_flag}."
         )
     if nframes != expected_frames:
         raise ValueError(
