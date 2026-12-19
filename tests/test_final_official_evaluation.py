@@ -40,6 +40,12 @@ def test_cache_signature_uses_the_original_json_serialization():
 def test_official_split_scan_loads_only_split_metadata(tmp_path):
     labels = tmp_path / "labels"
     labels.mkdir()
+    frames_root = tmp_path / "frames"
+    for sequence in ("0001", "0002"):
+        frame_dir = frames_root / sequence
+        frame_dir.mkdir(parents=True)
+        for frame_index in (1, 2):
+            (frame_dir / f"{frame_index:06d}.jpg").touch()
 
     common = {
         "nframes": np.asarray([[2]], dtype=np.int32),
