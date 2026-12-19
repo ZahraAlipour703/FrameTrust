@@ -63,3 +63,27 @@ def test_official_split_scan_loads_only_split_metadata(tmp_path):
     assert train_ids == ["0001"]
     assert test_ids == ["0002"]
     assert frame_counts == {"0001": 2, "0002": 2}
+
+
+def test_test_ground_truth_loader_requires_official_minus_one_flag(tmp_path):
+    labels = tmp_path / "labels"
+    labels.mkdir()
+    savemat(
+        labels / "0002.mat",
+        {
+            "train": np.asarray([[-1]], dtype=np.int8),
+            "nframes": np.asarray([[2]], dtype=np.int32),
+            "x": np.zeros((2, 13), dtype=np.float32),
+            "y": np.zeros((2, 13), dtype=np.float32),
+            "visibility": np.ones((2, 13), dtype=np.uint8),
+            "bbox": np.tile(np.asarray([[0, 0, 100, 100]], dtype=np.float32), (2, 1)),
+            "action": "walking",
+        },
+    )
+
+    result = MODULE._load_test_ground_truth(tmp_path, "0002", expected_frames=2)
+
+    assert result["gt_xy"].shape == (2, 12, 2)
+    assert result["gt_vis"].shape == (2, 12)
+    assert result["bbox_xyxy"].shape == (2, 4)
+    assert result["action"] == "walking"
