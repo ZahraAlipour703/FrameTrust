@@ -803,7 +803,24 @@ def infer_official_test(args: argparse.Namespace) -> int:
         "test_frame_counts_from_frame_directories": frame_counts,
         "conditions": conditions,
         "candidate_order": names,
-        "annotation_variables_loaded_during_inference": ["train", "nframes"],
+        "selected_router_by_condition": {
+            condition: {
+                "route": (
+                    "positive_weight_pattern_prior_second_order"
+                    if float(fit_metadata["selected_parameters"][condition]["pattern_second_order"]["temporal_weight"]) > 0.0
+                    else "first_order_fallback_no_feasible_positive_pattern_weight"
+                ),
+                "temporal_weight": float(
+                    fit_metadata["selected_parameters"][condition]["pattern_second_order"]["temporal_weight"]
+                ),
+                "switch_penalty": float(
+                    fit_metadata["selected_parameters"][condition]["pattern_second_order"]["switch_penalty"]
+                ),
+                "fallback": fit_metadata["selected_parameters"][condition]["pattern_second_order"].get("selection", {}).get("fallback"),
+            }
+            for condition in conditions
+        },
+        "annotation_variables_loaded_during_inference": ["train"],
         "annotation_variables_not_loaded_during_inference": [
             "x", "y", "visibility", "bbox", "action"
         ],
@@ -1132,13 +1149,21 @@ def score_official_test(args: argparse.Namespace) -> int:
             method_choices.update({
                 "spatial_only_fixed_margin_0.01": prediction["spatial_choices"].astype(np.int64),
                 "nested_first_order_constant": prediction["first_order_choices"].astype(np.int64),
-                "nested_first_order_matched_rho": prediction[
-                    "first_order_matched_rho_choices"
-                ].astype(np.int64),
-                "nested_pattern_second_order": prediction[
-                    "pattern_second_order_choices"
-                ].astype(np.int64),
             })
+            selected_pattern_params = fit_metadata["selected_parameters"][condition]["pattern_second_order"]
+            positive_pattern_weight_selected = (
+                float(selected_pattern_params["temporal_weight"]) > 0.0
+                and not selected_pattern_params.get("selection", {}).get("fallback")
+            )
+            if positive_pattern_weight_selected:
+                method_choices.update({
+                    "nested_first_order_matched_rho": prediction[
+                        "first_order_matched_rho_choices"
+                    ].astype(np.int64),
+                    "nested_pattern_second_order": prediction[
+                        "pattern_second_order_choices"
+                    ].astype(np.int64),
+                })
 
             method_metrics: dict[str, dict[str, float]] = {}
             method_poses: dict[str, np.ndarray] = {}
@@ -1161,13 +1186,16 @@ def score_official_test(args: argparse.Namespace) -> int:
                     **metrics,
                 })
 
-            comparison_pairs = (
+            comparison_pairs = [
                 ("nested_first_order_constant", "spatial_only_fixed_margin_0.01"),
-                ("nested_pattern_second_order", "spatial_only_fixed_margin_0.01"),
-                ("nested_pattern_second_order", "nested_first_order_constant"),
-                ("nested_pattern_second_order", "nested_first_order_matched_rho"),
-                ("nested_first_order_matched_rho", "nested_first_order_constant"),
-            )
+            ]
+            if positive_pattern_weight_selected:
+                comparison_pairs.extend([
+                    ("nested_pattern_second_order", "spatial_only_fixed_margin_0.01"),
+                    ("nested_pattern_second_order", "nested_first_order_constant"),
+                    ("nested_pattern_second_order", "nested_first_order_matched_rho"),
+                    ("nested_first_order_matched_rho", "nested_first_order_constant"),
+                ])
             for method, baseline in comparison_pairs:
                 common = _common_temporal_support(
                     temporal_valid, method_poses[baseline], method_poses[method]
