@@ -1,0 +1,124 @@
+{
+  "experiment": "pattern_prior_inner_sequence_false_correction_attribution",
+  "input_experiment": "D:\\zra\\PROJECTS\\Github\\FrameTrust\\research_results\\pattern_prior_micro_lambda_full_validation_v1",
+  "source_cache": "D:\\zra\\PROJECTS\\Github\\FrameTrust\\outputs\\selective_repair_crossfit",
+  "dataset": "Penn Action",
+  "official_split": "selected official training sequences only; sequence loader validates train membership",
+  "official_test_split_read": false,
+  "selected_sequences": [
+    "0102",
+    "0137",
+    "0238",
+    "0273",
+    "0440",
+    "0447",
+    "0586",
+    "0673",
+    "0755",
+    "0757",
+    "0793",
+    "0845",
+    "1030",
+    "1033",
+    "1052",
+    "1132",
+    "1167",
+    "1219",
+    "1409",
+    "1427",
+    "1600",
+    "1639",
+    "1797",
+    "1810",
+    "1893",
+    "1903",
+    "2062",
+    "2104",
+    "2157",
+    "2317"
+  ],
+  "conditions": [
+    "clean",
+    "blur",
+    "low_resolution",
+    "occlusion",
+    "missing_pose_observations"
+  ],
+  "candidate_order": [
+    "raw",
+    "linear_interpolation",
+    "linear_missing_only",
+    "confidence_aware",
+    "one_euro",
+    "savgol"
+  ],
+  "case_selection": {
+    "source": "second-order inner-sweep false_correction_delta_max_sequence_ids",
+    "only_positive_false_correction_deltas": true,
+    "top_sequences_per_condition": 5,
+    "examples_per_sequence_condition": 3,
+    "recurrence_counts": {
+      "blur": {
+        "0440": 219,
+        "2104": 123,
+        "1600": 104,
+        "1167": 39,
+        "2317": 37
+      },
+      "clean": {
+        "1600": 242,
+        "2104": 105,
+        "1219": 70,
+        "0793": 54,
+        "2317": 42
+      },
+      "low_resolution": {
+        "0440": 243,
+        "1167": 170,
+        "0757": 102,
+        "2317": 76,
+        "2104": 46
+      },
+      "missing_pose_observations": {
+        "0673": 172,
+        "1167": 134,
+        "2157": 110,
+        "2104": 78,
+        "0440": 74
+      },
+      "occlusion": {
+        "0137": 264,
+        "2317": 152,
+        "1219": 73,
+        "1600": 63,
+        "0440": 41
+      }
+    },
+    "representative_case_rule": "For each recurrent validation sequence, choose up to the requested number of largest positive argmax deltas from distinct outer-heldout folds."
+  },
+  "reconstruction": {
+    "spatial_predictor": "same inner-training sequence set and Ridge fitting helper as original evaluator",
+    "pattern_prior": "same GT-valid center sampling offsets and sequence-balanced training-only prior helper as original evaluator",
+    "inner_folds": 3,
+    "inner_validation_sequences_per_fold": 29,
+    "max_pattern_centers_per_sequence": 64,
+    "seed": 20261128,
+    "fps_assumed": 30.0,
+    "spatial_margin": 0.01,
+    "positive_temporal_weight_and_switch_penalty": "taken directly from the saved inner-sweep row",
+    "reconstructed_saved_delta_matches": 75,
+    "reconstructed_saved_delta_cases": 75,
+    "match_tolerance": 1e-09
+  },
+  "false_correction_definition": "Among scoreable GT-valid raw frame/joints whose raw torso-normalized error is <=0.20, fraction where the selected candidate is non-finite or has torso-normalized error >0.20.",
+  "ground_truth_usage": "Validation-sequence GT is used only to score cached candidate errors after the spatial predictor and pattern prior have been fitted without that inner-validation fold. Training-sequence GT contributes to model/prior fitting as in the original nested evaluator.",
+  "guardrails_changed": false,
+  "model_retraining_or_inference": "No MediaPipe inference is rerun. The Ridge predictor and temporal prior are reconstructed for the selected inner folds from the existing feature cache.",
+  "limitations": [
+    "This is a targeted diagnostic sample of recurrent worst-case validation sequences, not a new performance estimate.",
+    "The selected top offenders are chosen from the same inner-validation outcomes being diagnosed; these outputs must not be used as an additional tuning set.",
+    "Frame indices are zero-based; seconds use the assumed FPS recorded above.",
+    "A false-correction attribution is spatial/localization-specific and does not by itself establish a temporal mechanism or causality.",
+    "The official test split is not accessed."
+  ]
+}
