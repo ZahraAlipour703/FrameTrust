@@ -1026,6 +1026,8 @@ def score_official_test(args: argparse.Namespace) -> int:
             f"Scoring FPS ({args.fps}) must match frozen fit FPS ({fit_metadata['fps_assumed']})."
         )
     inference_metadata = json.loads(inference_meta_path.read_text(encoding="utf-8"))
+    if inference_metadata.get("fit_fingerprint") != fit_metadata.get("fit_fingerprint"):
+        raise ValueError("Test inference predictions were generated from a different frozen fit.")
     if not inference_metadata.get("complete", False):
         raise RuntimeError("Test inference is incomplete; no test annotations will be opened.")
     if inference_metadata.get("test_ground_truth_opened") is not False:
