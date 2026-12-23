@@ -95,6 +95,41 @@ def test_test_ground_truth_loader_normalizes_joint_major_annotations(tmp_path):
     np.testing.assert_array_equal(result["gt_xy"][:, :, 1], y[:, MODULE.PENN_JOINTS])
 
 
+def test_test_ground_truth_loader_excludes_incomplete_bbox_without_dropping_joint_metrics(tmp_path):
+    labels = tmp_path / "labels"
+    labels.mkdir()
+    x = np.arange(3 * 13, dtype=np.float32).reshape(3, 13)
+    y = x + 20
+    visibility = np.ones((3, 13), dtype=np.uint8)
+    incomplete_bbox = np.asarray(
+        [[0, 0, 100, 100], [1, 1, 101, 101]], dtype=np.float32
+    )
+    savemat(
+        labels / "0004.mat",
+        {
+            "train": np.asarray([[-1]], dtype=np.int8),
+            "nframes": np.asarray([[3]], dtype=np.int32),
+            "x": x,
+            "y": y,
+            "visibility": visibility,
+            "bbox": incomplete_bbox,
+            "action": "walking",
+        },
+    )
+
+    result = MODULE._load_test_ground_truth(tmp_path, "0004", expected_frames=3)
+
+    assert result["gt_xy"].shape == (3, 12, 2)
+    assert result["gt_vis"].shape == (3, 12)
+    assert result["bbox_xyxy"].shape == (3, 4)
+    assert np.isnan(result["bbox_xyxy"]).all()
+    assert result["bbox_annotation_info"]["status"] == (
+        "incomplete_one_frame_box_missing_excluded"
+    )
+    np.testing.assert_array_equal(result["gt_xy"][:, :, 0], x[:, MODULE.PENN_JOINTS])
+    np.testing.assert_array_equal(result["gt_xy"][:, :, 1], y[:, MODULE.PENN_JOINTS])
+
+
 def test_test_ground_truth_loader_requires_official_minus_one_flag(tmp_path):
     labels = tmp_path / "labels"
     labels.mkdir()
