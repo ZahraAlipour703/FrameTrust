@@ -65,6 +65,36 @@ def test_official_split_scan_loads_only_split_metadata(tmp_path):
     assert frame_counts == {"0001": 2, "0002": 2}
 
 
+def test_test_ground_truth_loader_normalizes_joint_major_annotations(tmp_path):
+    labels = tmp_path / "labels"
+    labels.mkdir()
+    x = np.arange(2 * 13, dtype=np.float32).reshape(2, 13)
+    y = x + 100
+    visibility = np.ones((2, 13), dtype=np.uint8)
+    bbox = np.asarray([[0, 0, 100, 100], [1, 2, 101, 102]], dtype=np.float32)
+    savemat(
+        labels / "0003.mat",
+        {
+            "train": np.asarray([[-1]], dtype=np.int8),
+            "nframes": np.asarray([[2]], dtype=np.int32),
+            "x": x.T,
+            "y": y.T,
+            "visibility": visibility.T,
+            "bbox": bbox.T,
+            "action": "walking",
+        },
+    )
+
+    result = MODULE._load_test_ground_truth(tmp_path, "0003", expected_frames=2)
+
+    assert result["gt_xy"].shape == (2, 12, 2)
+    assert result["gt_vis"].shape == (2, 12)
+    assert result["bbox_xyxy"].shape == (2, 4)
+    np.testing.assert_array_equal(result["bbox_xyxy"], bbox)
+    np.testing.assert_array_equal(result["gt_xy"][:, :, 0], x[:, MODULE.PENN_JOINTS])
+    np.testing.assert_array_equal(result["gt_xy"][:, :, 1], y[:, MODULE.PENN_JOINTS])
+
+
 def test_test_ground_truth_loader_requires_official_minus_one_flag(tmp_path):
     labels = tmp_path / "labels"
     labels.mkdir()
