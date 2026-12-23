@@ -1004,6 +1004,36 @@ def infer_official_test(args: argparse.Namespace) -> int:
     return 0
 
 
+def _normalize_frame_major_annotation(
+    value: Any,
+    *,
+    nframes: int,
+    columns: int,
+    field: str,
+    sequence: str,
+) -> np.ndarray:
+    """Normalize a Penn Action annotation matrix to (frames, columns).
+
+    Released/derived MATLAB files may expose the same annotation matrix in
+    frame-major or column-major orientation. Accept both layouts explicitly.
+    """
+    array = np.asarray(value).squeeze()
+    if array.ndim != 2:
+        raise ValueError(
+            f"Invalid {field} annotation rank in test sequence {sequence}: "
+            f"expected 2-D, found shape {array.shape}."
+        )
+    if array.shape == (nframes, columns):
+        return array
+    if array.shape == (columns, nframes):
+        return array.T
+    raise ValueError(
+        f"Unexpected {field} annotation shape in test sequence {sequence}: "
+        f"found {array.shape}; expected {(nframes, columns)} or "
+        f"{(columns, nframes)}."
+    )
+
+
 def _load_test_ground_truth(
     dataset_root: Path,
     sequence: str,
@@ -1026,17 +1056,22 @@ def _load_test_ground_truth(
         raise ValueError(
             f"Test annotation frame count changed for {sequence}: {nframes} != {expected_frames}."
         )
-    x = np.asarray(labels["x"], dtype=float)
-    y = np.asarray(labels["y"], dtype=float)
-    visible = np.asarray(labels["visibility"]).astype(bool)
-    bbox = np.asarray(labels["bbox"], dtype=float)
-    if (
-        x.shape != (nframes, 13)
-        or y.shape != (nframes, 13)
-        or visible.shape != (nframes, 13)
-        or bbox.shape != (nframes, 4)
-    ):
-        raise ValueError(f"Unexpected annotation shapes in test sequence {sequence}.")
+    x = _normalize_frame_major_annotation(
+        labels["x"], nframes=nframes, columns=13, field="x", sequence=sequence
+    ).astype(float)
+    y = _normalize_frame_major_annotation(
+        labels["y"], nframes=nframes, columns=13, field="y", sequence=sequence
+    ).astype(float)
+    visible = _normalize_frame_major_annotation(
+        labels["visibility"],
+        nframes=nframes,
+        columns=13,
+        field="visibility",
+        sequence=sequence,
+    ).astype(bool)
+    bbox = _normalize_frame_major_annotation(
+        labels["bbox"], nframes=nframes, columns=4, field="bbox", sequence=sequence
+    ).astype(float)
     return {
         "gt_xy": np.stack([x[:, PENN_JOINTS], y[:, PENN_JOINTS]], axis=-1),
         "gt_vis": visible[:, PENN_JOINTS],
