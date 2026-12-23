@@ -57,9 +57,11 @@ def _pose_from_choices(
         raise ValueError(f"{choice_key} shape does not match candidate poses.")
     if (choices < 0).any() or (choices >= len(names)).any():
         raise ValueError(f"{choice_key} contains an invalid candidate index.")
-    return np.take_along_axis(
-        stack, choices[:, :, None, None], axis=2
-    )[:, :, 0, :]
+    indices = np.broadcast_to(
+        choices[:, :, None, None],
+        (choices.shape[0], choices.shape[1], 1, 2),
+    )
+    return np.take_along_axis(stack, indices, axis=2)[:, :, 0, :]
 
 
 def _bbox_sequence_metrics(
