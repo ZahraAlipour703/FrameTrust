@@ -1034,6 +1034,47 @@ def _normalize_frame_major_annotation(
     )
 
 
+def _normalize_test_bbox_annotation(
+    value: Any,
+    *,
+    nframes: int,
+    sequence: str,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Normalize complete boxes; isolate incomplete boxes from bbox metrics.
+
+    The primary torso-normalized evaluation does not use bounding boxes.
+    If exactly one frame's box is absent and its temporal position cannot be
+    established from the MAT file, do not guess an alignment: mark bbox
+    metrics unavailable for that sequence while retaining all joint-based
+    primary and temporal metrics.
+    """
+    raw = np.asarray(value, dtype=float).squeeze()
+    if raw.ndim == 2 and raw.shape == (nframes, 4):
+        return raw, {
+            "status": "complete",
+            "observed_shape": list(raw.shape),
+        }
+    if raw.ndim == 2 and raw.shape == (4, nframes):
+        normalized = raw.T
+        return normalized, {
+            "status": "complete_transposed",
+            "observed_shape": list(raw.shape),
+        }
+    one_short_shapes = {(nframes - 1, 4), (4, nframes - 1)}
+    if raw.ndim == 2 and raw.shape in one_short_shapes:
+        return np.full((nframes, 4), np.nan, dtype=float), {
+            "status": "incomplete_one_frame_box_missing_excluded",
+            "observed_shape": list(raw.shape),
+            "expected_shapes": [[nframes, 4], [4, nframes]],
+            "bbox_metrics_available": False,
+        }
+    raise ValueError(
+        f"Unexpected bbox annotation shape in test sequence {sequence}: "
+        f"found {raw.shape}; expected {(nframes, 4)} or {(4, nframes)}, "
+        f"or a one-row-short annotation."
+    )
+
+
 def _load_test_ground_truth(
     dataset_root: Path,
     sequence: str,
@@ -1069,13 +1110,14 @@ def _load_test_ground_truth(
         field="visibility",
         sequence=sequence,
     ).astype(bool)
-    bbox = _normalize_frame_major_annotation(
-        labels["bbox"], nframes=nframes, columns=4, field="bbox", sequence=sequence
-    ).astype(float)
+    bbox, bbox_annotation_info = _normalize_test_bbox_annotation(
+        labels["bbox"], nframes=nframes, sequence=sequence
+    )
     return {
         "gt_xy": np.stack([x[:, PENN_JOINTS], y[:, PENN_JOINTS]], axis=-1),
         "gt_vis": visible[:, PENN_JOINTS],
         "bbox_xyxy": bbox,
+        "bbox_annotation_info": bbox_annotation_info,
         "action": decode_matlab_string(labels["action"]),
     }
 
@@ -1120,6 +1162,7 @@ def score_official_test(args: argparse.Namespace) -> int:
     prediction_dir = fit_dir / "official_test_predictions"
     sequence_rows: list[dict[str, Any]] = []
     paired_rows: list[dict[str, Any]] = []
+    bbox_annotation_issues: list[dict[str, Any]] = []
 
     print(
         f"Scoring frozen predictions for {len(test_ids)} official test sequences. "
@@ -1131,6 +1174,17 @@ def score_official_test(args: argparse.Namespace) -> int:
         gt_data = _load_test_ground_truth(
             dataset_root, sequence, frame_counts[sequence]
         )
+        bbox_info = gt_data["bbox_annotation_info"]
+        if not bbox_info["status"].startswith("complete"):
+            issue = {"sequence": sequence, **bbox_info}
+            bbox_annotation_issues.append(issue)
+            print(
+                f"[warning] {sequence}: incomplete bbox annotation "
+                f"{bbox_info['observed_shape']}; bbox-diagonal metrics will be "
+                "unavailable for this sequence. Torso-normalized primary metrics "
+                "and temporal metrics remain scoreable.",
+                flush=True,
+            )
 
         for condition in conditions:
             model_fp = fit_metadata["models"][condition]["model_fingerprint"]
@@ -1327,6 +1381,8 @@ def score_official_test(args: argparse.Namespace) -> int:
         "fit_fingerprint": fit_metadata["fit_fingerprint"],
         "test_sequences": test_ids,
         "n_test_sequences": len(test_ids),
+        "bbox_annotation_issues": bbox_annotation_issues,
+        "n_sequences_with_bbox_metrics_unavailable": len(bbox_annotation_issues),
         "conditions": conditions,
         "candidate_order": names,
         "official_test_split_read": True,
