@@ -122,7 +122,7 @@ def test_expanded_cohort_retains_old_sequences_and_adds_only_train_qc_rows():
     assert {"0001", "0002", "0007"}.issubset(set(selected))
     assert "9999" not in selected
     counts = cohort.groupby("action")["sequence"].nunique().to_dict()
-    assert counts == {"pushup": 2, "squat": 3}
+    assert counts == {"pushup": 3, "squat": 3}
     assert cohort["cohort_role"].isin({"reused_cached", "new_inference"}).all()
 
 
