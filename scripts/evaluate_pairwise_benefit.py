@@ -1038,7 +1038,7 @@ def main() -> int:
         "n_new_sequences_inferred": len(additional),
         "conditions": conditions,
         "candidate_order": candidate_names,
-        "feature_policy": "existing inference-only features; no ground-truth coordinate, visibility, bbox, or action field is passed to the classifier",
+        "feature_policy": "existing inference-only per-joint features; no ground-truth coordinate, visibility, bbox, or action field is part of the feature vector; action is used only for sequence-fold stratification",
         "target_definitions": {
             "benefit": f"raw clipped torso-normalized error minus candidate error >= {args.benefit_delta}",
             "harm": f"raw was PCK-correct at 0.20 and candidate becomes incorrect, OR candidate worsens normalized error by >= {args.harm_delta}",
