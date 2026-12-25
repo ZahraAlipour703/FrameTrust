@@ -551,9 +551,8 @@ def score_choices(
     raw_error = e[..., 0][valid]
     raw_finite = finite[..., 0][valid]
     raw_correct = raw_finite & (raw_error <= pck_threshold)
-    harmful = (raw_correct & (selected_error > pck_threshold)) | (
-        raw_error - selected_error <= -harm_delta
-    )
+    false_correction = raw_correct & (selected_error > pck_threshold)
+    harmful = false_correction | (raw_error - selected_error <= -harm_delta)
     repaired = choice[valid] != 0
     gains = raw_error - selected_error
     n_points = int(valid.sum())
@@ -564,7 +563,7 @@ def score_choices(
         "pck_0.20": float(np.mean(selected_error <= pck_threshold)),
         "mean_error_clipped": float(np.mean(selected_error)),
         "coverage": float(np.mean(selected_finite)),
-        "false_correction_rate": float(harmful[raw_correct].mean()) if n_raw_correct else float("nan"),
+        "false_correction_rate": float(false_correction.sum() / n_raw_correct) if n_raw_correct else float("nan"),
         "repair_fraction": float(np.mean(repaired)),
         "beneficial_fraction_among_repairs": (
             float(np.mean(gains[repaired] >= benefit_delta)) if n_repairs else float("nan")
@@ -813,7 +812,26 @@ def main() -> int:
         if len(actions) != 1:
             raise ValueError(f"Action label inconsistency across conditions for {sequence}: {actions}")
         action_by_sequence[sequence] = actions.pop()
-    folds = assign_sequence_folds(sequences, action_by_sequence, args.folds, args.seed)
+    evaluation_sequences = [
+        sequence for sequence in sequences
+        if any(cache[(sequence, condition)]["scoreable"].any() for condition in conditions)
+    ]
+    excluded_unscoreable_sequences = sorted(set(sequences) - set(evaluation_sequences))
+    if len(evaluation_sequences) < args.folds:
+        raise ValueError(
+            f"Only {len(evaluation_sequences)} sequences have torso-scoreable points; "
+            f"at least {args.folds} are required."
+        )
+    folds = assign_sequence_folds(
+        evaluation_sequences,
+        {sequence: action_by_sequence[sequence] for sequence in evaluation_sequences},
+        args.folds, args.seed,
+    )
+    cohort["n_scoreable_points"] = cohort["sequence"].map({
+        sequence: int(cache[(sequence, conditions[0])]["scoreable"].sum())
+        for sequence in sequences
+    })
+    cohort["evaluation_included"] = cohort["sequence"].isin(evaluation_sequences)
 
     start = time.time()
     candidate_names = list(DEFAULT_CANDIDATES)
@@ -823,8 +841,8 @@ def main() -> int:
     model_rows: list[dict[str, Any]] = []
     for condition_index, condition in enumerate(conditions):
         for fold in range(args.folds):
-            validation = sorted([seq for seq in sequences if folds[seq] == fold])
-            training = sorted([seq for seq in sequences if folds[seq] != fold])
+            validation = sorted([seq for seq in evaluation_sequences if folds[seq] == fold])
+            training = sorted([seq for seq in evaluation_sequences if folds[seq] != fold])
             if not validation:
                 continue
             model = _fit_condition_model(
@@ -974,7 +992,7 @@ def main() -> int:
                 })
 
     sweep_summary = _operating_point_sweep(
-        cache, oof_predictions, conditions, sequences, args.benefit_delta,
+        cache, oof_predictions, conditions, evaluation_sequences, args.benefit_delta,
         args.harm_delta, [0.40, 0.50, 0.60, 0.70, 0.80],
         [0.05, 0.10, 0.15, 0.20],
     )
@@ -999,7 +1017,10 @@ def main() -> int:
         "base_source_cache_signature": source_signature,
         "base_sequences_reused": base_sequences,
         "selected_sequences": sequences,
-        "n_sequences": len(sequences),
+        "evaluation_sequences": evaluation_sequences,
+        "excluded_unscoreable_sequences": excluded_unscoreable_sequences,
+        "n_sequences_selected": len(sequences),
+        "n_sequences_evaluated": len(evaluation_sequences),
         "n_new_sequences_inferred": len(additional),
         "conditions": conditions,
         "candidate_order": candidate_names,
