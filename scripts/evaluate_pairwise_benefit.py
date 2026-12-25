@@ -45,7 +45,6 @@ from penn_action_development import (  # noqa: E402
     load_sequence,
     one_euro_filter,
     savgol_filter_pose,
-    select_development_sequences,
 )
 
 BENEFIT_TARGETS = ("benefit_probability", "harm_probability")
@@ -147,6 +146,13 @@ def validate_source_metadata(metadata: dict[str, Any]) -> tuple[list[str], list[
     cache_dir = Path(str(cache_dir_text))
     if not cache_dir.is_absolute():
         cache_dir = ROOT / cache_dir
+    if not cache_dir.is_dir():
+        local_fallback = ROOT / "outputs" / "selective_repair_crossfit" / "feature_cache"
+        metadata_fallback = Path(metadata.get("_metadata_path", "")).parent / "feature_cache"
+        if local_fallback.is_dir():
+            cache_dir = local_fallback
+        elif metadata_fallback.is_dir():
+            cache_dir = metadata_fallback
     return sequences, conditions, cache_dir, str(signature)
 
 
