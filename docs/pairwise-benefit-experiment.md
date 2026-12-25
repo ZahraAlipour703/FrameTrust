@@ -71,6 +71,7 @@ A promising result is not sufficient for a final generalization claim. It would 
 - sequence_cohort.csv: retained cached sequences, newly inferred sequences, action, and torso scoreability.
 - pairwise_classifier_by_sequence.csv / pairwise_classifier_summary.csv: benefit/harm classification quality.
 - pairwise_sequence_metrics.csv / pairwise_condition_summary.csv: selected method and fixed-baseline performance.
+- pairwise_action_summary.csv / pairwise_classifier_by_action.csv: descriptive action-specific performance and benefit/harm classifier quality.
 - pairwise_paired_comparison.csv: paired sequence-bootstrap differences against each fixed candidate.
 - pairwise_operating_point_sweep.csv: descriptive operating-point sensitivity.
 - pairwise_fold_models.csv: per-fold optimizer diagnostics.
