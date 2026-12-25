@@ -267,15 +267,19 @@ def risk_margin_sweep(
         chosen = np.where(repair, best_repair, 0)
         chosen_actual = actual[np.arange(len(actual)), chosen]
         harmful = raw_correct & (chosen_actual > 0.20)
-        for sequence in sorted(wide["sequence"].astype(str).unique()):
-            mask = wide["sequence"].astype(str).to_numpy() == sequence
-            repaired = repair[mask]
-            seq_raw = raw_actual[mask]
-            seq_selected = chosen_actual[mask]
-            seq_correct = raw_correct[mask]
-            rows.append({
-                "condition": str(wide.loc[mask, "condition"].iloc[0]),
-                "sequence": sequence,
+        for condition in sorted(wide["condition"].astype(str).unique()):
+            for sequence in sorted(wide.loc[wide["condition"].astype(str) == condition, "sequence"].astype(str).unique()):
+                mask = (
+                    (wide["condition"].astype(str).to_numpy() == condition)
+                    & (wide["sequence"].astype(str).to_numpy() == sequence)
+                )
+                repaired = repair[mask]
+                seq_raw = raw_actual[mask]
+                seq_selected = chosen_actual[mask]
+                seq_correct = raw_correct[mask]
+                rows.append({
+                    "condition": condition,
+                    "sequence": sequence,
                 "margin": float(margin),
                 "n_points": int(mask.sum()),
                 "pck_0.20": float(np.mean(seq_selected <= 0.20)),
@@ -293,8 +297,8 @@ def risk_margin_sweep(
                     float(np.mean(seq_selected[repaired] > seq_raw[repaired]))
                     if repaired.any() else float("nan")
                 ),
-                "mean_actual_gain_vs_raw": float(np.mean(seq_raw - seq_selected)),
-            })
+                    "mean_actual_gain_vs_raw": float(np.mean(seq_raw - seq_selected)),
+                })
 
     per_sequence = pd.DataFrame(rows)
     summary = per_sequence.groupby(["condition", "margin"], as_index=False).agg(
