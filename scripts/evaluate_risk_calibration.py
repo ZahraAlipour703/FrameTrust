@@ -262,17 +262,16 @@ def risk_margin_sweep(
     raw_correct = raw_actual <= 0.20
     rows: list[dict[str, Any]] = []
 
+    conditions = sorted(wide["condition"].astype(str).unique())
     for margin in margins:
         repair = predicted_gain >= margin
         chosen = np.where(repair, best_repair, 0)
         chosen_actual = actual[np.arange(len(actual)), chosen]
-        harmful = raw_correct & (chosen_actual > 0.20)
-        for condition in sorted(wide["condition"].astype(str).unique()):
-            for sequence in sorted(wide.loc[wide["condition"].astype(str) == condition, "sequence"].astype(str).unique()):
-                mask = (
-                    (wide["condition"].astype(str).to_numpy() == condition)
-                    & (wide["sequence"].astype(str).to_numpy() == sequence)
-                )
+        for condition in conditions:
+            condition_mask = wide["condition"].astype(str).to_numpy() == condition
+            sequences = sorted(wide.loc[condition_mask, "sequence"].astype(str).unique())
+            for sequence in sequences:
+                mask = condition_mask & (wide["sequence"].astype(str).to_numpy() == sequence)
                 repaired = repair[mask]
                 seq_raw = raw_actual[mask]
                 seq_selected = chosen_actual[mask]
@@ -280,23 +279,23 @@ def risk_margin_sweep(
                 rows.append({
                     "condition": condition,
                     "sequence": sequence,
-                "margin": float(margin),
-                "n_points": int(mask.sum()),
-                "pck_0.20": float(np.mean(seq_selected <= 0.20)),
-                "mean_actual_error_clipped": float(np.mean(seq_selected)),
-                "repair_fraction": float(np.mean(repaired)),
-                "false_correction_rate": (
-                    float(np.mean((seq_selected[seq_correct] > 0.20)))
-                    if seq_correct.any() else float("nan")
-                ),
-                "beneficial_fraction_among_repairs": (
-                    float(np.mean(seq_selected[repaired] < seq_raw[repaired]))
-                    if repaired.any() else float("nan")
-                ),
-                "harmful_fraction_among_repairs": (
-                    float(np.mean(seq_selected[repaired] > seq_raw[repaired]))
-                    if repaired.any() else float("nan")
-                ),
+                    "margin": float(margin),
+                    "n_points": int(mask.sum()),
+                    "pck_0.20": float(np.mean(seq_selected <= 0.20)),
+                    "mean_actual_error_clipped": float(np.mean(seq_selected)),
+                    "repair_fraction": float(np.mean(repaired)),
+                    "false_correction_rate": (
+                        float(np.mean(seq_selected[seq_correct] > 0.20))
+                        if seq_correct.any() else float("nan")
+                    ),
+                    "beneficial_fraction_among_repairs": (
+                        float(np.mean(seq_selected[repaired] < seq_raw[repaired]))
+                        if repaired.any() else float("nan")
+                    ),
+                    "harmful_fraction_among_repairs": (
+                        float(np.mean(seq_selected[repaired] > seq_raw[repaired]))
+                        if repaired.any() else float("nan")
+                    ),
                     "mean_actual_gain_vs_raw": float(np.mean(seq_raw - seq_selected)),
                 })
 
