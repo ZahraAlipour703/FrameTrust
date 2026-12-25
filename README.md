@@ -119,6 +119,19 @@ The default paths are \`outputs/selective_repair_crossfit\` for the existing dev
 
 This experiment trains on a selected 30-sequence subset of Penn Action's official training split, not the entire official training set. Temporal annotations are evaluation targets, not biomechanical ground truth. The routing objective is offline/non-causal.
 
+## Supplementary bbox-diagonal evaluation (post-hoc)
+
+After the single frozen official scoring pass has completed, a separate spatial analysis can reuse the saved test predictions and annotations with per-frame ground-truth bounding-box diagonal normalization:
+
+```powershell
+python scripts/supplementary_bbox_evaluation.py
+```
+
+The default input locations are `data/external/Penn_Action` and `outputs/final_official_evaluation`. Outputs are written separately to `outputs/supplementary_bbox_evaluation`; an existing output directory is never overwritten. The script validates the frozen fit/inference/scoring metadata and every prediction file before evaluating. It does not rerun MediaPipe, fit models, select parameters, or modify the primary official test outputs.
+
+The supplementary report includes sequence-macro PCK@0.10/0.20/0.30, detected-point mean error, prediction coverage, false-correction rate, candidate-selection and actual-output-change fractions, action-wise scoreability, and paired sequence-bootstrap comparisons against raw predictions plus a direct first-order-versus-spatial-only comparison. Missing predictions count as PCK failures. Bounding-box-normalized PCK is a different metric from torso-normalized PCK and must be reported separately; it is post-hoc analysis of the same official test set, not independent validation. Bootstrap intervals are unadjusted for multiple comparisons.
+
+
 ## Limitations
 
 - The default occlusion is a synthetic black rectangle, not realistic object/person occlusion.
