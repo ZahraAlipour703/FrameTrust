@@ -517,6 +517,7 @@ def binary_prediction_metrics(
 def score_choices(
     errors: np.ndarray,
     candidate_finite: np.ndarray,
+    scoreable: np.ndarray,
     choices: np.ndarray,
     benefit_delta: float,
     harm_delta: float,
@@ -524,24 +525,38 @@ def score_choices(
 ) -> dict[str, float | int]:
     e = np.asarray(errors, dtype=float)
     finite = np.asarray(candidate_finite, dtype=bool)
+    valid = np.asarray(scoreable, dtype=bool)
     choice = np.asarray(choices, dtype=int)
-    if e.shape != finite.shape or e.ndim != 3 or choice.shape != e.shape[:2]:
-        raise ValueError("errors, candidate_finite and choices have incompatible shapes.")
+    if (
+        e.shape != finite.shape or e.ndim != 3
+        or valid.shape != e.shape[:2] or choice.shape != e.shape[:2]
+    ):
+        raise ValueError("errors, candidate_finite, scoreable and choices have incompatible shapes.")
     n_frames, n_joints, n_candidates = e.shape
     if ((choice < 0) | (choice >= n_candidates)).any():
         raise ValueError("Invalid candidate index in choices.")
+    if not valid.any():
+        return {
+            "n_scoreable_points": 0, "pck_0.20": float("nan"),
+            "mean_error_clipped": float("nan"), "coverage": float("nan"),
+            "false_correction_rate": float("nan"), "repair_fraction": float("nan"),
+            "beneficial_fraction_among_repairs": float("nan"),
+            "harmful_fraction_among_repairs": float("nan"),
+            "mean_actual_gain_vs_raw": float("nan"),
+        }
     rows = np.arange(n_frames)[:, None]
     joints = np.arange(n_joints)[None, :]
-    selected_error = e[rows, joints, choice]
-    selected_finite = finite[rows, joints, choice]
-    raw_error = e[..., 0]
-    raw_correct = finite[..., 0] & (raw_error <= pck_threshold)
-    harmful = ((raw_correct) & (selected_error > pck_threshold)) | (
+    selected_error = e[rows, joints, choice][valid]
+    selected_finite = finite[rows, joints, choice][valid]
+    raw_error = e[..., 0][valid]
+    raw_finite = finite[..., 0][valid]
+    raw_correct = raw_finite & (raw_error <= pck_threshold)
+    harmful = (raw_correct & (selected_error > pck_threshold)) | (
         raw_error - selected_error <= -harm_delta
     )
-    repaired = choice != 0
+    repaired = choice[valid] != 0
     gains = raw_error - selected_error
-    n_points = int(e.shape[0] * e.shape[1])
+    n_points = int(valid.sum())
     n_raw_correct = int(raw_correct.sum())
     n_repairs = int(repaired.sum())
     return {
@@ -644,7 +659,7 @@ def _operating_point_sweep(
                         pred["benefit"], pred["harm"], benefit_threshold, harm_limit
                     )
                     metrics = score_choices(
-                        item["errors"], item["candidate_finite"], choices,
+                        item["errors"], item["candidate_finite"], item["scoreable"], choices,
                         benefit_delta, harm_delta,
                     )
                     rows.append({
@@ -874,7 +889,7 @@ def main() -> int:
                 for method_index, method in enumerate(candidate_names):
                     fixed_choices = np.full(item["scoreable"].shape, method_index, dtype=int)
                     metrics = score_choices(
-                        item["errors"], item["candidate_finite"], fixed_choices,
+                        item["errors"], item["candidate_finite"], item["scoreable"], fixed_choices,
                         args.benefit_delta, args.harm_delta,
                     )
                     metric_rows.append({
@@ -882,7 +897,7 @@ def main() -> int:
                         "condition": condition, "method": method, **metrics,
                     })
                 selected_metrics = score_choices(
-                    item["errors"], item["candidate_finite"], primary_choices,
+                    item["errors"], item["candidate_finite"], item["scoreable"], primary_choices,
                     args.benefit_delta, args.harm_delta,
                 )
                 metric_rows.append({
