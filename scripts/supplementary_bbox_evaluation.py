@@ -108,12 +108,13 @@ def _build_methods(
 
 def _bbox_sequence_metrics(
     prediction_pose: np.ndarray,
-    raw_pose: np.ndarray,
-    choices: np.ndarray,
     gt_xy: np.ndarray,
     gt_vis: np.ndarray,
     bbox_xyxy: np.ndarray,
     sizes: np.ndarray,
+    *,
+    raw_pose: np.ndarray | None = None,
+    choices: np.ndarray | None = None,
 ) -> dict[str, float | int]:
     """Score one sequence using visible, in-frame joints / GT-box diagonal.
 
@@ -122,8 +123,12 @@ def _bbox_sequence_metrics(
     and is accompanied by prediction coverage.
     """
     pose = np.asarray(prediction_pose, dtype=float)
-    raw = np.asarray(raw_pose, dtype=float)
-    choice = np.asarray(choices, dtype=np.int64)
+    raw = np.asarray(raw_pose if raw_pose is not None else pose, dtype=float)
+    choice = (
+        np.zeros(pose.shape[:2], dtype=np.int64)
+        if choices is None
+        else np.asarray(choices, dtype=np.int64)
+    )
     gt = np.asarray(gt_xy, dtype=float)
     visible = np.asarray(gt_vis, dtype=bool)
     boxes = np.asarray(bbox_xyxy, dtype=float)
@@ -333,12 +338,12 @@ def run_supplementary_bbox_evaluation(args: argparse.Namespace) -> int:
             for method, pose in poses.items():
                 metrics = _bbox_sequence_metrics(
                     pose,
-                    raw_pose,
-                    choices[method],
                     gt_data["gt_xy"],
                     gt_data["gt_vis"],
                     gt_data["bbox_xyxy"],
                     prediction["sizes"],
+                    raw_pose=raw_pose,
+                    choices=choices[method],
                 )
                 detail_rows.append({
                     "sequence": sequence,
