@@ -814,11 +814,18 @@ def main() -> int:
                 cache[(sequence, condition)] = item
 
     action_by_sequence: dict[str, str] = {}
+    manifest_action_by_sequence = cohort.set_index("sequence")["action"].astype(str).to_dict()
     for sequence in sequences:
         actions = {cache[(sequence, condition)]["action"] for condition in conditions}
         if len(actions) != 1:
             raise ValueError(f"Action label inconsistency across conditions for {sequence}: {actions}")
-        action_by_sequence[sequence] = actions.pop()
+        action = actions.pop()
+        if action != manifest_action_by_sequence[sequence]:
+            raise ValueError(
+                f"QC manifest action {manifest_action_by_sequence[sequence]!r} "
+                f"does not match Penn Action label {action!r} for {sequence}."
+            )
+        action_by_sequence[sequence] = action
     evaluation_sequences = [
         sequence for sequence in sequences
         if any(cache[(sequence, condition)]["scoreable"].any() for condition in conditions)
