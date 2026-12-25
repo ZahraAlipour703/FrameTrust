@@ -974,6 +974,24 @@ def main() -> int:
         n_sequences=("sequence", "nunique"),
         **{f"{name}_sequence_macro": (name, "mean") for name in metric_names},
     )
+    action_summary = metrics_detail.groupby(
+        ["condition", "action", "method"], as_index=False
+    ).agg(
+        n_sequences=("sequence", "nunique"),
+        **{f"{name}_sequence_macro": (name, "mean") for name in metric_names},
+    )
+    classifier_action_summary = classifier_detail.groupby(
+        ["condition", "action", "candidate", "target"], as_index=False
+    ).agg(
+        n_sequences=("sequence", "nunique"),
+        n_points=("n_points", "sum"),
+        brier_sequence_macro=("brier", "mean"),
+        log_loss_sequence_macro=("log_loss", "mean"),
+        auc_sequence_macro=("auc", "mean"),
+        precision_sequence_macro=("precision_at_threshold", "mean"),
+        recall_sequence_macro=("recall_at_threshold", "mean"),
+        positive_prevalence_sequence_macro=("positive_prevalence", "mean"),
+    )
 
     paired_rows: list[dict[str, Any]] = []
     paired_rng = np.random.default_rng(args.seed + 991)
@@ -1017,6 +1035,10 @@ def main() -> int:
     )
     metrics_detail.to_csv(args.out / "pairwise_sequence_metrics.csv", index=False)
     condition_summary.to_csv(args.out / "pairwise_condition_summary.csv", index=False)
+    action_summary.to_csv(args.out / "pairwise_action_summary.csv", index=False)
+    classifier_action_summary.to_csv(
+        args.out / "pairwise_classifier_by_action.csv", index=False
+    )
     pd.DataFrame(paired_rows).to_csv(args.out / "pairwise_paired_comparison.csv", index=False)
     sweep_summary.to_csv(args.out / "pairwise_operating_point_sweep.csv", index=False)
     pd.DataFrame(model_rows).to_csv(args.out / "pairwise_fold_models.csv", index=False)
