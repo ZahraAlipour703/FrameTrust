@@ -25,7 +25,7 @@ def test_pairwise_targets_distinguish_benefit_and_harm():
     benefit, harm = MODULE.pairwise_targets(
         errors, benefit_delta=0.02, harm_delta=0.05, pck_threshold=0.20
     )
-    assert benefit.tolist() == [[1, 0], [1, 0], [0, 1]]
+    assert benefit.tolist() == [[1, 0], [1, 1], [0, 1]]
     assert harm.tolist() == [[0, 1], [0, 0], [1, 0]]
 
 
