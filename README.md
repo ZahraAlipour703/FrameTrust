@@ -215,3 +215,26 @@ Outputs are written to outputs/risk_calibration_audit (the script refuses to ove
 
 The target is clipped torso-normalized localization error in [0, 1], with a missing candidate prediction assigned error 1. This is regression calibration, not probability calibration. The unrestricted candidate-ranking audit is diagnostic; it is not the raw-referenced deployed selection rule. Do not select a final margin from the descriptive sweep. The audit does not increase the number of independent sequences beyond the selected development cohort; its purpose is to determine whether the existing learned risk estimates are credible enough to justify a more advanced selective-repair model.
 
+## Pairwise correction-benefit experiment (training-only)
+
+The previous risk audit showed that absolute candidate-error predictions do not rank repair methods reliably. The next experiment therefore predicts two separate outcomes for every repair relative to raw pose: whether it meaningfully improves localization, and whether it is likely to cause a harmful correction.
+
+The experiment reuses the original 30-sequence feature cache after checking its fingerprint, then expands the QC-approved official-training cohort to up to five sequences per action. Only newly added sequences require MediaPipe inference. It uses five action-stratified folds grouped by complete sequence; no sequence contributes labels to the model that predicts that sequence.
+
+Run from the repository root:
+
+    python scripts/evaluate_pairwise_benefit.py
+
+The defaults retain the original 30 cached sequences and sample additional training sequences up to five per action. The original source run metadata and feature cache must still exist locally under outputs/selective_repair_crossfit; they are ignored by Git and should not be committed. The Penn Action dataset and QC manifest must also be present locally.
+
+The pairwise targets are:
+
+- Benefit: raw clipped torso-normalized error minus candidate error is at least 0.02.
+- Harm: an originally PCK-correct raw point becomes incorrect, or the candidate worsens normalized error by at least 0.05.
+
+A multi-output, L2-regularized logistic model predicts benefit and harm scores. The fixed reference decision accepts a candidate only when benefit is at least 0.60 and harm is at most 0.10; among eligible candidates it maximizes benefit minus twice harm. If none qualify, it abstains and retains raw pose. The probability thresholds are prespecified for this experiment, not selected from the reported sweep.
+
+Outputs are written to outputs/pairwise_benefit_crossfit. The script refuses to overwrite an existing output directory. Its report includes sequence-level classification quality, calibration diagnostics, comparisons with all fixed repair baselines, paired sequence-bootstrap intervals, fold diagnostics, and an operating-point sensitivity table. The sensitivity table is descriptive only and must not be used to optimize the final test-set operating point.
+
+The experiment is documented in [docs/pairwise-benefit-experiment.md](docs/pairwise-benefit-experiment.md). It does not open or modify the frozen official test predictions or annotations.
+
