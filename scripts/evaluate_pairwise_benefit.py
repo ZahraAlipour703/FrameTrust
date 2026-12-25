@@ -752,6 +752,7 @@ def main() -> int:
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Missing QC manifest: {manifest_path}")
     source_metadata = json.loads(source_metadata_path.read_text(encoding="utf-8"))
+    source_metadata["_metadata_path"] = str(source_metadata_path)
     base_sequences, source_conditions, source_cache_dir, source_signature = validate_source_metadata(
         source_metadata
     )
