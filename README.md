@@ -234,7 +234,7 @@ The pairwise targets are:
 
 A multi-output, L2-regularized logistic model predicts benefit and harm scores. The fixed reference decision accepts a candidate only when benefit is at least 0.60 and harm is at most 0.10; among eligible candidates it maximizes benefit minus twice harm. If none qualify, it abstains and retains raw pose. The probability thresholds are prespecified for this experiment, not selected from the reported sweep.
 
-Outputs are written to outputs/pairwise_benefit_crossfit. The script refuses to overwrite an existing output directory. Its report includes sequence-level classification quality, calibration diagnostics, comparisons with all fixed repair baselines, paired sequence-bootstrap intervals, fold diagnostics, and an operating-point sensitivity table. The sensitivity table is descriptive only and must not be used to optimize the final test-set operating point.
+Outputs are written to outputs/pairwise_benefit_crossfit. The script refuses to overwrite an existing output directory. Its report includes sequence-level classification quality, calibration diagnostics, comparisons with all fixed repair baselines, paired sequence-bootstrap intervals, fold diagnostics, action-wise summaries, and an operating-point sensitivity table. The sensitivity table is descriptive only and must not be used to optimize the final test-set operating point.
 
 The experiment is documented in [docs/pairwise-benefit-experiment.md](docs/pairwise-benefit-experiment.md). It does not open or modify the frozen official test predictions or annotations.
 
