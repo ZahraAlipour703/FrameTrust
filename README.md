@@ -197,3 +197,21 @@ python scripts/audit_penn_action_mapping.py --out outputs/mapping_audit_holdout
 Outputs include per-sequence and per-joint CSV metrics, action summaries, per-sequence overlay images, and a contact sheet. Each overlay compares direct and swapped predictions against the same visible Penn Action annotations. Inspect frontal-view examples and per-sequence disagreements rather than choosing a mapping from a pooled score alone. The script does not change the repository's mapping automatically and does not read the official test split.
 
 If the selected sequences must be controlled explicitly, pass `--sequences 0001,0002,...`; these IDs must be QC-approved official-training sequences. The visual audit is diagnostic and does not replace checking the dataset's landmark-annotation convention.
+
+## Out-of-fold risk calibration audit (no new inference)
+
+After the selective-repair cross-fit has produced the out-of-fold candidate predictions CSV and run metadata JSON, audit whether predicted candidate errors are calibrated and whether they rank candidate repairs correctly:
+
+    python scripts/evaluate_risk_calibration.py
+
+This is a CPU-light, post-processing analysis. It reuses leave-one-sequence-out predictions from the official training split; it does not rerun MediaPipe, refit the error predictor, open official test annotations, or modify frozen official test outputs. It refuses inputs whose metadata do not certify training-only, ground-truth-isolated, leave-one-sequence-out evaluation.
+
+Outputs are written to outputs/risk_calibration_audit (the script refuses to overwrite an existing output directory):
+
+- risk_calibration_summary.csv and risk_calibration_by_sequence.csv: sequence-macro MAE, RMSE, signed bias, rank correlation, and calibration slope/intercept, with sequence-bootstrap intervals.
+- risk_calibration_bins.csv: predicted-versus-observed error bins for reliability inspection. Bins pool frame/joint points and are descriptive, not independent samples.
+- candidate_ranking_summary.csv and candidate_ranking_by_sequence.csv: whether the lowest-risk predicted candidate is actually best, and its regret relative to the oracle candidate.
+- risk_margin_sweep_summary.csv and risk_margin_sweep_by_sequence.csv: descriptive PCK, repair, beneficial/harmful correction, and false-correction trade-offs across margins.
+
+The target is clipped torso-normalized localization error in [0, 1], with a missing candidate prediction assigned error 1. This is regression calibration, not probability calibration. The unrestricted candidate-ranking audit is diagnostic; it is not the raw-referenced deployed selection rule. Do not select a final margin from the descriptive sweep. The audit does not increase the number of independent sequences beyond the selected development cohort; its purpose is to determine whether the existing learned risk estimates are credible enough to justify a more advanced selective-repair model.
+
