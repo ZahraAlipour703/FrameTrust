@@ -342,6 +342,15 @@ def _build_selector_metrics(
         [np.isfinite(candidates[name]).all(axis=-1) for name in candidate_names],
         axis=-1,
     )
+    bbox_width = sequence.bbox_xyxy[:, 2] - sequence.bbox_xyxy[:, 0]
+    bbox_height = sequence.bbox_xyxy[:, 3] - sequence.bbox_xyxy[:, 1]
+    bbox_scale = np.maximum(bbox_width, bbox_height)
+    bbox_scoreable_seed = masks["valid_gt_any_scale"] & (
+        np.isfinite(bbox_scale[:, None]) & (bbox_scale[:, None] > 1e-6)
+    )
+    bbox_errors, bbox_scoreable = candidate_error_targets(
+        candidates, sequence.gt_xy, bbox_scoreable_seed, bbox_scale, candidate_names
+    )
     rows: list[dict[str, Any]] = []
     for method_index, method in enumerate(candidate_names):
         fixed_choices = np.full(scoreable.shape, method_index, dtype=np.int64)
@@ -353,6 +362,14 @@ def _build_selector_metrics(
             float(thresholds["benefit_delta"]),
             float(thresholds["harm_delta"]),
         )
+        bbox_metrics = pairwise.score_choices(
+            bbox_errors, candidate_finite, bbox_scoreable, fixed_choices,
+            float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+        )
+    selected_bbox_metrics = pairwise.score_choices(
+        bbox_errors, candidate_finite, bbox_scoreable, choices,
+        float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+    )
         rows.append({
             "sequence": sequence.sequence_id,
             "action": sequence.action,
@@ -360,20 +377,11 @@ def _build_selector_metrics(
             "method": method,
             "n_frames": len(sequence.frame_paths),
             "n_scoreable_points": int(scoreable.sum()),
-            "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
+        "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
             "n_frames_with_torso_scale": int(np.isfinite(masks["torso_scale"]).sum()),
-            "pck_bbox_0.20": pairwise.score_choices(
-                bbox_errors, candidate_finite, bbox_scoreable, fixed_choices,
-                float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
-            )["pck_0.20"],
-            "mean_error_bbox_norm": pairwise.score_choices(
-                bbox_errors, candidate_finite, bbox_scoreable, fixed_choices,
-                float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
-            )["mean_error_clipped"],
-            "coverage_bbox": pairwise.score_choices(
-                bbox_errors, candidate_finite, bbox_scoreable, fixed_choices,
-                float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
-            )["coverage"],
+            "pck_bbox_0.20": bbox_metrics["pck_0.20"],
+            "mean_error_bbox_norm": bbox_metrics["mean_error_clipped"],
+            "coverage_bbox": bbox_metrics["coverage"],
             **metrics,
         })
 
@@ -392,20 +400,11 @@ def _build_selector_metrics(
         "method": SELECTOR_NAME,
         "n_frames": len(sequence.frame_paths),
         "n_scoreable_points": int(scoreable.sum()),
-            "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
+        "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
         "n_frames_with_torso_scale": int(np.isfinite(masks["torso_scale"]).sum()),
-        "pck_bbox_0.20": pairwise.score_choices(
-            bbox_errors, candidate_finite, bbox_scoreable, choices,
-            float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
-        )["pck_0.20"],
-        "mean_error_bbox_norm": pairwise.score_choices(
-            bbox_errors, candidate_finite, bbox_scoreable, choices,
-            float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
-        )["mean_error_clipped"],
-        "coverage_bbox": pairwise.score_choices(
-            bbox_errors, candidate_finite, bbox_scoreable, choices,
-            float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
-        )["coverage"],
+        "pck_bbox_0.20": selected_bbox_metrics["pck_0.20"],
+        "mean_error_bbox_norm": selected_bbox_metrics["mean_error_clipped"],
+        "coverage_bbox": selected_bbox_metrics["coverage"],
         **selected_metrics,
     })
     extras = {
