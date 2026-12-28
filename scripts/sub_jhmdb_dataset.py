@@ -93,7 +93,7 @@ def _resolve_image_path(
     raise FileNotFoundError(
         f"Could not resolve Sub-JHMDB image {relative_path.as_posix()!r}. "
         f"Set --images-root to the directory containing the action folders. "
-        f"Checked:\\n{tried}"
+        f"Checked paths: {tried}"
     )
 
 
