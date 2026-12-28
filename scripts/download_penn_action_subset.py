@@ -178,14 +178,26 @@ def main() -> int:
         raise ValueError("Tracked metadata does not contain the expected 30-sequence base cohort.")
 
     dataset_root = args.dataset_root.expanduser().resolve()
-    # Reuse a complete local subset without downloading again.
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from penn_action_development import load_sequence  # noqa: E402
+
+    # Reuse a complete local subset only after validating every clip's MATLAB
+    # train flag and its exact annotated frame count.
     expected_labels = [dataset_root / "labels" / f"{sequence}.mat" for sequence in selected]
     expected_frames = [dataset_root / "frames" / sequence for sequence in selected]
     if all(path.is_file() for path in expected_labels) and all(
         path.is_dir() and any(path.glob("*.jpg")) for path in expected_frames
     ):
-        print(f"Found the complete local Penn Action training subset: {len(selected)} sequences.")
-        return 0
+        try:
+            for sequence in sorted(selected):
+                load_sequence(dataset_root, sequence)
+        except (FileNotFoundError, ValueError):
+            pass
+        else:
+            print(f"Found and validated the complete local Penn Action training subset: {len(selected)} sequences.")
+            return 0
 
     archive_path = (
         args.archive.expanduser().resolve()
@@ -196,6 +208,15 @@ def main() -> int:
     if not archive_path.is_file():
         raise FileNotFoundError(f"Penn Action archive not found: {archive_path}")
 
+    # Remove only this selected subset so an earlier interrupted extraction
+    # cannot leave stale extra frames behind.
+    for sequence in selected:
+        frame_dir = dataset_root / "frames" / sequence
+        label_file = dataset_root / "labels" / f"{sequence}.mat"
+        if frame_dir.exists():
+            shutil.rmtree(frame_dir)
+        label_file.unlink(missing_ok=True)
+
     print(
         f"Extracting only {len(selected)} Penn Action official-training sequences "
         f"({len(base)} source-cache and {len(selected) - len(base)} additional cohort IDs).",
@@ -203,11 +224,6 @@ def main() -> int:
     )
     counts = extract_selected_sequences(archive_path, dataset_root, selected)
     print(f"Extracted {sum(counts.values())} JPEG frames and {len(selected)} MATLAB labels.")
-
-    scripts_dir = str(Path(__file__).resolve().parent)
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
-    from penn_action_development import load_sequence  # noqa: E402
 
     for index, sequence in enumerate(sorted(selected), start=1):
         data = load_sequence(dataset_root, sequence)
