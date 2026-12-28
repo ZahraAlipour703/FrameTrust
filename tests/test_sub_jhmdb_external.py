@@ -52,6 +52,9 @@ def test_summary_uses_video_level_paired_bootstrap():
                 "beneficial_fraction_among_repairs": 0.8,
                 "harmful_fraction_among_repairs": 0.1,
                 "mean_actual_gain_vs_raw": offset,
+                "pck_bbox_0.20": value,
+                "mean_error_bbox_norm": 1.0 - value,
+                "coverage_bbox": 1.0,
             })
     summary, paired = external._summarize_and_compare(
         pd.DataFrame(rows), bootstrap_samples=200, seed=7
