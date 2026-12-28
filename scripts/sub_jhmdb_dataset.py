@@ -60,7 +60,7 @@ class SubJHMDBSequence:
 
 
 def _safe_relative_path(file_name: str) -> Path:
-    path = Path(str(file_name).replace("\\\\", "/"))
+    path = Path(str(file_name).replace(chr(92), "/"))
     if path.is_absolute() or any(part == ".." for part in path.parts):
         raise ValueError(f"Unsafe or absolute image file_name in annotation: {file_name!r}")
     return path
@@ -89,7 +89,7 @@ def _resolve_image_path(
     for candidate in candidates:
         if candidate.is_file():
             return candidate.resolve()
-    tried = "\\n".join(str(path) for path in candidates)
+    tried = chr(10).join(str(path) for path in candidates)
     raise FileNotFoundError(
         f"Could not resolve Sub-JHMDB image {relative_path.as_posix()!r}. "
         f"Set --images-root to the directory containing the action folders. "
@@ -99,7 +99,7 @@ def _resolve_image_path(
 
 def _frame_number(image: dict[str, Any], relative_path: Path) -> int:
     stem = relative_path.stem
-    match = re.search(r"(\\d+)$", stem)
+    match = re.search(r"([0-9]+)$", stem)
     if match:
         return int(match.group(1))
     for key in ("frame_id", "frame_index", "frame"):
