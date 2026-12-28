@@ -273,7 +273,7 @@ def main() -> int:
         ),
         "interpretation": (
             "This is a train-split annotation-convention audit, not selector evaluation or "
-            "threshold tuning. If the two mappings are close, inspect qualitative overlays "
+            "threshold tuning. If the two mappings are close, inspect the per-sequence and per-joint error CSVs; this audit does not generate image overlays. "
             "before choosing one. Do not use Sub-JHMDB test labels to choose the mapping."
         ),
         "runtime_seconds": round(time.time() - started, 2),
