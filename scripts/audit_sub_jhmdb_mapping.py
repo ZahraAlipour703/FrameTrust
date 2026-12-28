@@ -157,12 +157,12 @@ def compare_mapping_errors(
                 "direct_error_bbox_norm": np.nan,
                 "swapped_error_bbox_norm": np.nan,
             }
-            if direct_finite[joint_index]:
+            if common_confident[joint_index] and direct_finite[joint_index]:
                 row["direct_error_bbox_norm"] = float(
                     np.linalg.norm(direct_predictions[frame_index, joint_index] - gt[joint_index])
                     / bbox_diag
                 )
-            if swapped_finite[joint_index]:
+            if common_confident[joint_index] and swapped_finite[joint_index]:
                 row["swapped_error_bbox_norm"] = float(
                     np.linalg.norm(swapped_predictions[frame_index, joint_index] - gt[joint_index])
                     / bbox_diag
