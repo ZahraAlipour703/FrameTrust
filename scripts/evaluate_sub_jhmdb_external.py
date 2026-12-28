@@ -351,7 +351,7 @@ def _build_selector_metrics(
             "method": method,
             "n_frames": len(sequence.frame_paths),
             "n_scoreable_points": int(scoreable.sum()),
-            "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt"]).sum()),
+            "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
             "n_frames_with_torso_scale": int(np.isfinite(masks["torso_scale"]).sum()),
             **metrics,
         })
@@ -442,7 +442,7 @@ def main() -> int:
     parser.add_argument("--images-root", type=Path, default=None)
     parser.add_argument("--annotations", type=Path, default=None)
     parser.add_argument("--split-id", type=int, default=1)
-    parser.add_argument("--mediapipe-mapping", choices=("direct", "swapped"), default=None,\n                        help="Set only after checking the Sub-JHMDB train-split mapping audit.")
+    parser.add_argument(\n        "--mediapipe-mapping", choices=("direct", "swapped"), default=None,\n        help="Set only after checking the Sub-JHMDB train-split mapping audit.",\n    )
     parser.add_argument("--subset", choices=("train", "test"), default="test")
     parser.add_argument(
         "--source-run-dir",
