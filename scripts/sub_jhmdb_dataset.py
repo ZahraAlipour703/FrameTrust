@@ -44,6 +44,11 @@ MEDIAPIPE_TO_FRAMETRUST = np.asarray(
     dtype=np.int64,
 )
 
+MEDIAPIPE_TO_FRAMETRUST_SWAPPED = np.asarray(
+    [12, 11, 14, 13, 16, 15, 24, 23, 26, 25, 28, 27],
+    dtype=np.int64,
+)
+
 _SUPPORTED_IMAGE_DIRS = ("Rename_Images", "Frames", "frames", "images", "Images")
 
 
