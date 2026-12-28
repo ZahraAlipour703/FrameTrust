@@ -1,6 +1,6 @@
 # Sub-JHMDB external validation
 
-**Status:** implementation and tests are in progress. No Sub-JHMDB inference or scoring results are claimed yet.
+**Status:** implementation complete; GitHub Actions pytest passes. No Sub-JHMDB inference or scoring results are claimed yet.
 
 ## Objective
 
