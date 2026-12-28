@@ -264,12 +264,13 @@ def load_or_extract_predictions(
         return raw, confidence, sizes, "reused_cache"
 
     raw, confidence, sizes = extract_sub_jhmdb_predictions(
-        sequence, condition, mp_pose_module, gap_every
+        sequence, condition, mp_pose_module, gap_every, mediapipe_indices
     )
     np.savez_compressed(
         path,
         sequence_id=np.asarray(sequence.sequence_id),
         condition=np.asarray(condition),
+        mediapipe_indices=np.asarray(mediapipe_indices, dtype=np.int64),
         raw=raw.astype(np.float32),
         confidence=confidence.astype(np.float32),
         sizes=sizes.astype(np.int32),
@@ -371,7 +372,7 @@ def _build_selector_metrics(
         "method": SELECTOR_NAME,
         "n_frames": len(sequence.frame_paths),
         "n_scoreable_points": int(scoreable.sum()),
-        "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt"]).sum()),
+            "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
         "n_frames_with_torso_scale": int(np.isfinite(masks["torso_scale"]).sum()),
         **selected_metrics,
     })
@@ -505,8 +506,10 @@ def main() -> int:
 
     if args.mediapipe_mapping is None:
         raise ValueError("Run scripts/audit_sub_jhmdb_mapping.py on the Sub-JHMDB train split, then pass --mediapipe-mapping direct or swapped.")
-    mediapipe_indices = (MEDIAPIPE_TO_FRAMETRUST if args.mediapipe_mapping == "direct"\n                         else MEDIAPIPE_TO_FRAMETRUST_SWAPPED)
-\n    source_run_dir = args.source_run_dir.expanduser().resolve()
+    if args.mediapipe_mapping == "direct":
+        mediapipe_indices = MEDIAPIPE_TO_FRAMETRUST
+    else:
+        mediapipe_indices = MEDIAPIPE_TO_FRAMETRUST_SWAPPED
     source_metadata = args.source_metadata.expanduser().resolve() if args.source_metadata else None
     models, penn_config = load_frozen_penn_models(
         source_run_dir, source_metadata, conditions, args.seed
