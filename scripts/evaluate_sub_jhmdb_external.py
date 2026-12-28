@@ -65,7 +65,6 @@ def _threshold_from_text(text: str, key: str) -> float:
         return float(token)
     except ValueError as exc:
         raise ValueError(f"Invalid frozen {key} threshold: {text!r}") from exc
-    return float(match.group(1))
 
 
 def load_frozen_penn_models(
