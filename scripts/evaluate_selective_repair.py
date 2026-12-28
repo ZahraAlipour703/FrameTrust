@@ -353,6 +353,8 @@ def main() -> int:
                         help="Maximum mean inner-fold false-correction rate for threshold selection.")
     parser.add_argument("--reuse-feature-cache", action="store_true",
                         help="Reuse compatible per-sequence feature caches in the output folder; fails on a configuration mismatch.")
+    parser.add_argument("--cache-only", action="store_true",
+                        help="Build and validate the per-sequence training feature cache, then write minimal compatible metadata and exit without running the legacy selector evaluation.")
     parser.add_argument("--out", type=Path, default=Path("outputs/selective_repair_crossfit"))
     args = parser.parse_args()
 
@@ -490,6 +492,59 @@ def main() -> int:
             }
             cache[(seq, condition)] = cache_item
             _save_feature_cache(cache_path, cache_item, names, cache_signature)
+
+    if args.cache_only:
+        # This mode materializes the original Penn training features needed by
+        # the pairwise-benefit experiment. It intentionally skips the legacy
+        # nested error-regressor analysis because that analysis is not needed
+        # to construct the newer pairwise selector.
+        cache_metadata = {
+            "protocol": "leave-one-sequence-out cross-fitting feature extraction; cache-only materialization",
+            "dataset": "Penn Action",
+            "official_split": "training only; each sequence is validated as train by load_sequence",
+            "selected_sequences": selected,
+            "conditions": conditions,
+            "candidate_order": names,
+            "feature_cache": {
+                "directory": str(cache_dir.resolve()),
+                "format_version": 1,
+                "signature": cache_signature,
+                "reuse_enabled_this_run": args.reuse_feature_cache,
+                "cached_per_sequence_condition": True,
+            },
+            "features_use_ground_truth": False,
+            "ground_truth_used_only_for_training_labels_and_evaluation": True,
+            "inference_settings": {
+                "confidence_threshold": args.confidence_threshold,
+                "gap_every": args.gap_every,
+                "fps": args.fps,
+                "one_euro_min_cutoff": args.one_euro_min_cutoff,
+                "one_euro_beta": args.one_euro_beta,
+                "one_euro_derivative_cutoff": args.one_euro_derivative_cutoff,
+                "savgol_window": args.savgol_window,
+                "savgol_polyorder": args.savgol_polyorder,
+            },
+            "official_test_split_opened": False,
+            "cache_only": True,
+            "runtime_seconds": round(time.time() - start, 2),
+        }
+        metadata_path = out / "run_metadata.json"
+        metadata_path.write_text(
+            json.dumps(cache_metadata, indent=2), encoding="utf-8"
+        )
+        expected_files = len(selected) * len(conditions)
+        actual_files = len(list(cache_dir.glob("*.npz")))
+        if actual_files != expected_files:
+            raise RuntimeError(
+                f"Expected {expected_files} feature-cache files, found {actual_files}."
+            )
+        print(
+            f"Cache-only materialization complete: {len(selected)} training sequences, "
+            f"{len(conditions)} conditions, {actual_files} cache files."
+        )
+        print(f"Saved compatible metadata to {metadata_path}")
+        print("No Penn Action official-test sequence was opened.")
+        return 0
 
     result_rows: list[dict[str, Any]] = []
     choices_rows: list[dict[str, Any]] = []
