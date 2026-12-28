@@ -40,6 +40,7 @@ from penn_action_development import (  # noqa: E402
 )
 from sub_jhmdb_dataset import (  # noqa: E402
     MEDIAPIPE_TO_FRAMETRUST,
+    MEDIAPIPE_TO_FRAMETRUST_SWAPPED,
     SubJHMDBSequence,
     load_sub_jhmdb_split,
 )
@@ -171,12 +172,13 @@ def extract_sub_jhmdb_predictions(
     condition: str,
     mp_pose_module: Any,
     gap_every: int,
+    mediapipe_indices: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Run the same CPU MediaPipe Pose configuration and condition transforms."""
     import cv2
 
     n_frames = len(sequence.frame_paths)
-    n_joints = len(MEDIAPIPE_TO_FRAMETRUST)
+    n_joints = len(mediapipe_indices)
     raw = np.full((n_frames, n_joints, 2), np.nan, dtype=float)
     confidence = np.zeros((n_frames, n_joints), dtype=float)
     sizes = np.zeros((n_frames, 2), dtype=np.int32)
@@ -214,7 +216,7 @@ def extract_sub_jhmdb_predictions(
             if not result.pose_landmarks:
                 continue
             landmarks = result.pose_landmarks.landmark
-            for joint_index, mp_index in enumerate(MEDIAPIPE_TO_FRAMETRUST):
+            for joint_index, mp_index in enumerate(mediapipe_indices):
                 point = landmarks[int(mp_index)]
                 raw[frame_index, joint_index, 0] = float(point.x) * width
                 raw[frame_index, joint_index, 1] = float(point.y) * height
@@ -240,6 +242,7 @@ def load_or_extract_predictions(
     cache_dir: Path,
     mp_pose_module: Any,
     gap_every: int,
+    mediapipe_indices: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, str]:
     path = _cache_path(cache_dir, sequence.sequence_id, condition)
     if path.is_file():
@@ -248,6 +251,8 @@ def load_or_extract_predictions(
                 raise ValueError(f"Sequence ID mismatch in cached predictions: {path}")
             if str(saved["condition"].item()) != condition:
                 raise ValueError(f"Condition mismatch in cached predictions: {path}")
+            if not np.array_equal(saved["mediapipe_indices"], mediapipe_indices):
+                raise ValueError(f"Landmark mapping mismatch in cached predictions: {path}")
             raw = saved["raw"].astype(float, copy=True)
             confidence = saved["confidence"].astype(float, copy=True)
             sizes = saved["sizes"].astype(np.int32, copy=True)
@@ -437,6 +442,7 @@ def main() -> int:
     parser.add_argument("--images-root", type=Path, default=None)
     parser.add_argument("--annotations", type=Path, default=None)
     parser.add_argument("--split-id", type=int, default=1)
+    parser.add_argument("--mediapipe-mapping", choices=("direct", "swapped"), default=None,\n                        help="Set only after checking the Sub-JHMDB train-split mapping audit.")
     parser.add_argument("--subset", choices=("train", "test"), default="test")
     parser.add_argument(
         "--source-run-dir",
@@ -497,7 +503,10 @@ def main() -> int:
             "Use --subset test; training annotations are not an evaluation target."
         )
 
-    source_run_dir = args.source_run_dir.expanduser().resolve()
+    if args.mediapipe_mapping is None:
+        raise ValueError("Run scripts/audit_sub_jhmdb_mapping.py on the Sub-JHMDB train split, then pass --mediapipe-mapping direct or swapped.")
+    mediapipe_indices = (MEDIAPIPE_TO_FRAMETRUST if args.mediapipe_mapping == "direct"\n                         else MEDIAPIPE_TO_FRAMETRUST_SWAPPED)
+\n    source_run_dir = args.source_run_dir.expanduser().resolve()
     source_metadata = args.source_metadata.expanduser().resolve() if args.source_metadata else None
     models, penn_config = load_frozen_penn_models(
         source_run_dir, source_metadata, conditions, args.seed
@@ -522,6 +531,8 @@ def main() -> int:
         "images_root": str(args.images_root.expanduser().resolve()) if args.images_root else None,
         "sequence_limit": args.max_sequences,
         "conditions": conditions,
+        "mediapipe_mapping": args.mediapipe_mapping,
+        "mediapipe_indices": mediapipe_indices.tolist(),
         "seed": args.seed,
         "bootstrap_samples": args.bootstrap_samples,
         "penn_model": penn_config,
@@ -600,7 +611,8 @@ def main() -> int:
         )
         for condition in conditions:
             raw, confidence, sizes, cache_status = load_or_extract_predictions(
-                sequence, condition, cache_dir, mp.solutions.pose, int(settings["gap_every"])
+                sequence, condition, cache_dir, mp.solutions.pose, int(settings["gap_every"]),
+                mediapipe_indices,
             )
             inference_counts[cache_status] += 1
             condition_rows, _ = _build_selector_metrics(
