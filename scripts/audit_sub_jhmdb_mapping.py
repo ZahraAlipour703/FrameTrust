@@ -111,8 +111,8 @@ def compare_mapping_errors(
     for frame_index in np.flatnonzero(sampled):
         width, height = sequence.image_sizes[frame_index]
         bbox = sequence.bbox_xyxy[frame_index]
-        bbox_diag = float(np.hypot(bbox[2] - bbox[0], bbox[3] - bbox[1]))
-        if not np.isfinite(bbox_diag) or bbox_diag <= 1e-6:
+        bbox_scale = float(max(bbox[2] - bbox[0], bbox[3] - bbox[1]))
+        if not np.isfinite(bbox_scale) or bbox_scale <= 1e-6:
             continue
         gt = sequence.gt_xy[frame_index]
         visible = (
@@ -136,13 +136,13 @@ def compare_mapping_errors(
         if direct_valid.any():
             values = np.linalg.norm(
                 direct_predictions[frame_index, direct_valid] - gt[direct_valid], axis=-1
-            ) / bbox_diag
+            ) / bbox_scale
             direct_error.extend(values.tolist())
             n_direct += int(len(values))
         if swapped_valid.any():
             values = np.linalg.norm(
                 swapped_predictions[frame_index, swapped_valid] - gt[swapped_valid], axis=-1
-            ) / bbox_diag
+            ) / bbox_scale
             swapped_error.extend(values.tolist())
             n_swapped += int(len(values))
 
@@ -160,12 +160,12 @@ def compare_mapping_errors(
             if common_confident[joint_index] and direct_finite[joint_index]:
                 row["direct_error_bbox_norm"] = float(
                     np.linalg.norm(direct_predictions[frame_index, joint_index] - gt[joint_index])
-                    / bbox_diag
+                    / bbox_scale
                 )
             if common_confident[joint_index] and swapped_finite[joint_index]:
                 row["swapped_error_bbox_norm"] = float(
                     np.linalg.norm(swapped_predictions[frame_index, joint_index] - gt[joint_index])
-                    / bbox_diag
+                    / bbox_scale
                 )
             joint_rows.append(row)
 
@@ -194,7 +194,6 @@ def main() -> int:
     parser.add_argument("--frame-stride", type=int, default=2)
     parser.add_argument("--confidence-threshold", type=float, default=0.35)
     parser.add_argument("--out", type=Path, default=Path("outputs/sub_jhmdb_mapping_audit"))
-    parser.add_argument("--seed", type=int, default=20261227)
     args = parser.parse_args()
 
     if args.max_sequences < 1 or args.frame_stride < 1:
