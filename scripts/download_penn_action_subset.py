@@ -83,7 +83,7 @@ def _safe_parts(member_name: str) -> tuple[str, ...]:
 def _selected_target(parts: tuple[str, ...], selected: set[str]) -> Path | None:
     for index, component in enumerate(parts):
         if component == "frames" and len(parts) >= index + 3:
-            sequence = parts[index + 1]
+            sequence = parts[index + 1].zfill(4)
             if sequence in selected and len(parts[index + 2:]) == 1:
                 filename = parts[index + 2]
                 if filename.lower().endswith(".jpg"):
