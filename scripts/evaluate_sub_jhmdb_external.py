@@ -512,6 +512,7 @@ def main() -> int:
     parser.add_argument("--bootstrap-samples", type=int, default=5000)
     parser.add_argument("--seed", type=int, default=20261227)
     parser.add_argument("--preflight-only", action="store_true")
+    parser.add_argument("--smoke-only", action="store_true", help="Allow a limited debug scoring run on the Sub-JHMDB train split only.")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
@@ -552,11 +553,16 @@ def main() -> int:
         print("Preflight passed: every annotation frame resolves to an image; no inference was run.")
         return 0
 
-    if args.subset != "test":
-        raise ValueError(
-            "External validation is locked to a Sub-JHMDB test split. "
-            "Use --subset test; training annotations are not an evaluation target."
-        )
+    if args.smoke_only:
+        if args.subset != "train" or args.max_sequences is None:
+            raise ValueError("--smoke-only requires --subset train and --max-sequences.")
+    else:
+        if args.subset != "test":
+            raise ValueError("Final external validation is locked to the Sub-JHMDB test split.")
+        if args.max_sequences is not None:
+            raise ValueError(
+                "Partial test-split runs are not allowed. Use --subset train --smoke-only for debugging."
+            )
 
     if args.mediapipe_mapping is None:
         raise ValueError("Run scripts/audit_sub_jhmdb_mapping.py on the Sub-JHMDB train split, then pass --mediapipe-mapping direct or swapped.")
@@ -596,7 +602,10 @@ def main() -> int:
         "penn_model": penn_config,
         "thresholds_frozen_from_penn": thresholds,
         "feature_policy": "image/model outputs only; Sub-JHMDB annotations are not used in features or selector decisions",
-        "evaluation_policy": "Sub-JHMDB test labels are used only for scoring",
+        "evaluation_policy": (
+            "Sub-JHMDB train labels used only for smoke-check scoring" if args.smoke_only
+            else "Sub-JHMDB test labels used only for final scoring"
+        ),
     }
     out_dir = args.out.expanduser().resolve()
     metadata_path = out_dir / "run_metadata.json"
@@ -632,6 +641,8 @@ def main() -> int:
         "actions": action_counts,
         "models_fit": len(models),
         "models_all_converged": all(row["converged"] for row in penn_config["fit_diagnostics"]),
+        "run_mode": "smoke_only" if args.smoke_only else "full_external_validation",
+        "sub_jhmdb_labels_used_for_smoke_scoring": bool(args.smoke_only),
         "thresholds_tuned_on_sub_jhmdb": False,
         "operating_point_sweep_run": False,
         "sub_jhmdb_used_for_training_or_calibration": False,
