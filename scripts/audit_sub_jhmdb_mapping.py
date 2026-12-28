@@ -82,7 +82,9 @@ def _extract_direct_mapping(
 def compare_mapping_errors(
     sequence: SubJHMDBSequence,
     direct_predictions: np.ndarray,
+    confidence: np.ndarray,
     frame_stride: int = 1,
+    confidence_threshold: float = 0.35,
 ) -> dict[str, Any]:
     if frame_stride < 1:
         raise ValueError("frame_stride must be >=1")
@@ -91,8 +93,13 @@ def compare_mapping_errors(
         raise ValueError(
             f"Expected direct predictions {expected}, got {direct_predictions.shape}"
         )
+    if confidence.shape != expected[:2] or not np.isfinite(confidence).all():
+        raise ValueError("confidence must be finite and have shape [frames, 12]")
+    if not 0.0 < confidence_threshold <= 1.0:
+        raise ValueError("confidence_threshold must be in (0, 1]")
     swap_channels = np.asarray([1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10])
     swapped_predictions = direct_predictions[:, swap_channels, :]
+    swapped_confidence = confidence[:, swap_channels]
     sampled = np.arange(len(sequence.frame_paths)) % frame_stride == 0
 
     direct_error: list[float] = []
@@ -117,8 +124,15 @@ def compare_mapping_errors(
         n_labeled += int(visible.sum())
         direct_finite = np.isfinite(direct_predictions[frame_index]).all(axis=-1)
         swapped_finite = np.isfinite(swapped_predictions[frame_index]).all(axis=-1)
-        direct_valid = visible & direct_finite
-        swapped_valid = visible & swapped_finite
+        common_confident = (
+            np.isfinite(confidence[frame_index])
+            & np.isfinite(swapped_confidence[frame_index])
+            & (confidence[frame_index] >= confidence_threshold)
+            & (swapped_confidence[frame_index] >= confidence_threshold)
+        )
+        common_valid = visible & direct_finite & swapped_finite & common_confident
+        direct_valid = common_valid
+        swapped_valid = common_valid
         if direct_valid.any():
             values = np.linalg.norm(
                 direct_predictions[frame_index, direct_valid] - gt[direct_valid], axis=-1
@@ -178,12 +192,15 @@ def main() -> int:
     parser.add_argument("--subset", choices=("train",), default="train")
     parser.add_argument("--max-sequences", type=int, default=24)
     parser.add_argument("--frame-stride", type=int, default=2)
+    parser.add_argument("--confidence-threshold", type=float, default=0.35)
     parser.add_argument("--out", type=Path, default=Path("outputs/sub_jhmdb_mapping_audit"))
     parser.add_argument("--seed", type=int, default=20261227)
     args = parser.parse_args()
 
     if args.max_sequences < 1 or args.frame_stride < 1:
         parser.error("--max-sequences and --frame-stride must be positive")
+    if not 0.0 < args.confidence_threshold <= 1.0:
+        parser.error("--confidence-threshold must be in (0, 1]")
     root = args.dataset_root.expanduser().resolve()
     sequences = load_sub_jhmdb_split(
         root,
@@ -219,8 +236,10 @@ def main() -> int:
             f"({len(sequence.frame_paths)} frames)",
             flush=True,
         )
-        predictions, _ = _extract_direct_mapping(sequence, mp.solutions.pose)
-        result = compare_mapping_errors(sequence, predictions, args.frame_stride)
+        predictions, confidence = _extract_direct_mapping(sequence, mp.solutions.pose)
+        result = compare_mapping_errors(
+            sequence, predictions, confidence, args.frame_stride, args.confidence_threshold
+        )
         sequence_rows.append({key: value for key, value in result.items() if key != "joint_rows"})
         joint_rows.extend(result["joint_rows"])
         print(
@@ -240,6 +259,7 @@ def main() -> int:
         "n_sequences": len(sequences),
         "n_actions": len(actions),
         "frame_stride": args.frame_stride,
+        "confidence_threshold": args.confidence_threshold,
         "direct_mediapipe_indices": MEDIAPIPE_TO_FRAMETRUST.tolist(),
         "swapped_mediapipe_indices": MEDIAPIPE_TO_FRAMETRUST_SWAPPED.tolist(),
         "direct_sequence_macro_error_bbox_norm": float(direct.mean()) if len(direct) else None,
