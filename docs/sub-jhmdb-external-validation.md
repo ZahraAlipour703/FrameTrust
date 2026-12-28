@@ -66,7 +66,7 @@ Sub-JHMDB's MediaPipe left/right convention must be audited independently. The t
 - `direct`: MediaPipe left landmarks map to JHMDB left labels, and right to right.
 - `swapped`: reverse each MediaPipe left/right pair before scoring.
 
-The audit uses only a small sample of the **training** split. It reports sequence-macro bbox-normalized errors for both mappings. If the difference is small, inspect landmark overlays and do not decide from a negligible aggregate difference.
+The audit uses only a small sample of the **training** split. It reports sequence-macro bbox-normalized errors for both mappings, plus per-sequence and per-joint tables. The script does not create image overlays. If the difference is small, treat the mapping as inconclusive rather than deciding from a negligible aggregate difference.
 
 ## Required Penn Action cache
 
@@ -125,7 +125,7 @@ Replace `direct` below with the mapping supported by the train-only audit.
 ```bash
 python scripts/evaluate_sub_jhmdb_external.py \
   --dataset-root data/external/Sub_JHMDB \
-  --split-id 1 --subset test --mediapipe-mapping direct \
+  --split-id 1 --subset train --smoke-only --mediapipe-mapping direct \
   --max-sequences 3 \
   --conditions clean,missing_pose_observations \
   --out outputs/sub_jhmdb_smoke
@@ -166,7 +166,7 @@ The external experiment tests transfer across datasets within 2D human-pose esti
 
 1. Penn Action's official test outputs and annotations remain untouched.
 2. Only Penn Action training caches are used for final model fitting.
-3. The Sub-JHMDB training split is used only for the mapping audit.
+3. The Sub-JHMDB training split is used for the anatomical mapping audit and a small smoke-only debugging score; it is never used to fit or calibrate the selector.
 4. Sub-JHMDB test labels are used only for final scoring.
 5. Do not tune model parameters, target deltas, mapping, or selector thresholds against Sub-JHMDB test results.
 6. Report all five conditions, all fixed baselines, and video-level uncertainty; do not report only a favourable condition.
