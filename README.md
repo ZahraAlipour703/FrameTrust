@@ -238,3 +238,8 @@ Outputs are written to outputs/pairwise_benefit_crossfit. The script refuses to 
 
 The experiment is documented in [docs/pairwise-benefit-experiment.md](docs/pairwise-benefit-experiment.md). It does not open or modify the frozen official test predictions or annotations.
 
+
+
+## External dataset validation: Sub-JHMDB
+
+A separate cross-dataset validation stage is implemented in [docs/sub-jhmdb-external-validation.md](docs/sub-jhmdb-external-validation.md). Its Colab workflow automatically downloads the selected Penn Action official-training sequences and Sub-JHMDB, rebuilds the training feature caches and pairwise selector, audits MediaPipe left/right mapping using Sub-JHMDB training videos, and evaluates the locked selector on a Sub-JHMDB test split. It requires no Google Drive mount and no manual dataset/cache upload. It does not modify the frozen Penn Action test evaluation. Dataset files and large feature caches remain in temporary Colab storage and must not be committed to Git.
