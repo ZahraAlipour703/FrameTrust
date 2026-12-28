@@ -54,6 +54,9 @@ METRIC_NAMES = (
     "beneficial_fraction_among_repairs",
     "harmful_fraction_among_repairs",
     "mean_actual_gain_vs_raw",
+    "pck_bbox_0.20",
+    "mean_error_bbox_norm",
+    "coverage_bbox",
 )
 
 
@@ -359,6 +362,18 @@ def _build_selector_metrics(
             "n_scoreable_points": int(scoreable.sum()),
             "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
             "n_frames_with_torso_scale": int(np.isfinite(masks["torso_scale"]).sum()),
+            "pck_bbox_0.20": pairwise.score_choices(
+                bbox_errors, candidate_finite, bbox_scoreable, fixed_choices,
+                float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+            )["pck_0.20"],
+            "mean_error_bbox_norm": pairwise.score_choices(
+                bbox_errors, candidate_finite, bbox_scoreable, fixed_choices,
+                float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+            )["mean_error_clipped"],
+            "coverage_bbox": pairwise.score_choices(
+                bbox_errors, candidate_finite, bbox_scoreable, fixed_choices,
+                float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+            )["coverage"],
             **metrics,
         })
 
@@ -379,6 +394,18 @@ def _build_selector_metrics(
         "n_scoreable_points": int(scoreable.sum()),
             "n_visible_annotated_points": int((sequence.gt_vis & masks["valid_gt_any_scale"]).sum()),
         "n_frames_with_torso_scale": int(np.isfinite(masks["torso_scale"]).sum()),
+        "pck_bbox_0.20": pairwise.score_choices(
+            bbox_errors, candidate_finite, bbox_scoreable, choices,
+            float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+        )["pck_0.20"],
+        "mean_error_bbox_norm": pairwise.score_choices(
+            bbox_errors, candidate_finite, bbox_scoreable, choices,
+            float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+        )["mean_error_clipped"],
+        "coverage_bbox": pairwise.score_choices(
+            bbox_errors, candidate_finite, bbox_scoreable, choices,
+            float(thresholds["benefit_delta"]), float(thresholds["harm_delta"]),
+        )["coverage"],
         **selected_metrics,
     })
     extras = {
