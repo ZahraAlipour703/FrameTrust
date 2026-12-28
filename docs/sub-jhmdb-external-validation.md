@@ -10,6 +10,18 @@ The external experiment is kept separate from the frozen Penn Action official te
 
 Sub-JHMDB contains 15 annotated joints. FrameTrust uses the 12 shoulder, elbow, wrist, hip, knee, and ankle landmarks shared by the two datasets. The annotation loader maps joints by their anatomical names and does not carry Penn Action's empirical left/right swap into the Sub-JHMDB ground truth mapping.
 
+## Download and prepare the dataset
+
+The repository includes a safe downloader for the image archive and the six annotation JSON files referenced by MMPose:
+
+```powershell
+python scripts/download_sub_jhmdb.py --dataset-root data/external/Sub_JHMDB
+```
+
+The script downloads the image archive from `https://files.is.tue.mpg.de/jhmdb/Rename_Images.tar.gz` and the annotation archive from `https://download.openmmlab.com/mmpose/datasets/jhmdb_annotations.tar`. It checks archive member paths and rejects links/devices before extraction. It keeps the archive files under `data/external/_downloads`; image frames and annotations stay under `data/external/Sub_JHMDB`. If you already downloaded the archives, pass `--images-archive` and `--annotations-archive` instead. If the JHMDB host does not permit automated downloads from your environment, download the images from the dataset site and pass the local archive path.
+
+A ready-to-run Google Colab workflow is available at [notebooks/FrameTrust_SubJHMDB_External_Validation.ipynb](../notebooks/FrameTrust_SubJHMDB_External_Validation.ipynb). It stores the dataset and caches in Google Drive and does not upload the dataset to GitHub.
+
 ## Dataset structure
 
 Use Sub-JHMDB from the dataset publisher and the annotation package described in the MMPose dataset preparation documentation:
@@ -80,14 +92,14 @@ The project constrains MediaPipe to `>=0.10.14,<0.10.31` because the current inf
 
 Run commands from the repository root.
 
-### 1. Preflight the external test split
+### 1. Preflight the Sub-JHMDB training split
 
-This checks JSON schema, frame ordering, image resolution, and annotation/image correspondence. It does not run MediaPipe or fit a model.
+This checks JSON schema, frame ordering, image resolution, and annotation/image correspondence on the training split. It does not run MediaPipe or fit a model. Keep the test split unopened until the final evaluation.
 
 ```bash
 python scripts/evaluate_sub_jhmdb_external.py \
   --dataset-root data/external/Sub_JHMDB \
-  --split-id 1 --subset test --preflight-only
+  --split-id 1 --subset train --preflight-only
 ```
 
 ### 2. Audit the landmark convention on train videos
@@ -106,7 +118,7 @@ Inspect:
 
 Choose `direct` or `swapped` from this train-only audit. A borderline result requires qualitative inspection; never use the test split to settle the mapping.
 
-### 3. Run a small end-to-end smoke test
+### 3. Run a small end-to-end smoke test on training data
 
 Replace `direct` below with the mapping supported by the train-only audit.
 
@@ -119,7 +131,7 @@ python scripts/evaluate_sub_jhmdb_external.py \
   --out outputs/sub_jhmdb_smoke
 ```
 
-The smoke run checks model refitting, MediaPipe inference, feature compatibility, and scoring. Its metrics are debugging output only; they are not reported as the external-validation result.
+The smoke run checks model refitting, MediaPipe inference, feature compatibility, and scoring on a small training-split subset. Its metrics are debugging output only; they are not reported as the external-validation result. The evaluator rejects partial test-split runs.
 
 ### 4. Run the locked external evaluation
 
