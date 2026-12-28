@@ -58,9 +58,13 @@ METRIC_NAMES = (
 
 
 def _threshold_from_text(text: str, key: str) -> float:
-    match = re.search(r">=\\s*([0-9]+(?:\\.[0-9]+)?)", str(text))
-    if not match:
+    token = str(text).split(">=", 1)[1].strip().split()[0].rstrip(",.;)") if ">=" in str(text) else ""
+    if not token:
         raise ValueError(f"Cannot recover frozen {key} threshold from source metadata: {text!r}")
+    try:
+        return float(token)
+    except ValueError as exc:
+        raise ValueError(f"Invalid frozen {key} threshold: {text!r}") from exc
     return float(match.group(1))
 
 
@@ -637,7 +641,7 @@ def main() -> int:
     metadata_path.write_text(json.dumps(run_metadata, indent=2), encoding="utf-8")
     print("\\n=== Sub-JHMDB external validation: sequence-macro summary ===")
     print(summary.round(4).to_string(index=False))
-    print(f"\\nSaved outputs to {out_dir}")
+    print()
     print("No Sub-JHMDB labels were used for model fitting, calibration, or threshold selection.")
     return 0
 
