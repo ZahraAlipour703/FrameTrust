@@ -24,7 +24,7 @@ A ready-to-run Google Colab workflow is available at [notebooks/FrameTrust_SubJH
 
 The notebook reconstructs the exact 75-sequence Penn Action cohort from the tracked GitHub metadata, downloads the official Penn Action archive from [the dataset project's published download link](https://dreamdragon.github.io/PennAction/), and selectively extracts only those 75 official-training sequences. It regenerates the 30-sequence source feature cache, runs the five-fold pairwise-benefit experiment on the 75-sequence cohort, and saves the rebuilt models/caches locally in the Colab runtime. It then downloads Sub-JHMDB, performs the train-only mapping audit and smoke test, and executes the locked test evaluation.
 
-All datasets and generated caches remain under `/content`; they are not committed to GitHub. Colab clears this temporary storage after a runtime reset, so a fresh session reruns the automatic download and cache-building steps. The Penn Action official test split is not downloaded or opened.
+All datasets and generated caches remain under `/content`; they are not committed to GitHub. Colab clears this temporary storage after a runtime reset, so a fresh session reruns the automatic download and cache-building steps. The Penn Action official test files are not extracted, parsed, or used by the pipeline.
 ## Dataset structure
 
 Use Sub-JHMDB from the dataset publisher and the annotation package described in the MMPose dataset preparation documentation:
