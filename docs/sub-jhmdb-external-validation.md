@@ -25,7 +25,7 @@ A ready-to-run Google Colab workflow is available at [notebooks/FrameTrust_SubJH
 The notebook requires one upload from the local computer: a ZIP containing the original Penn feature caches. From the FrameTrust repository folder on Windows, create it with:
 
 ```powershell
-Compress-Archive -Path ".\\outputs\\selective_repair_crossfit", ".\\outputs\\pairwise_benefit_crossfit\\feature_cache_new_sequences" -DestinationPath ".\\frametrust_penn_caches.zip" -Force
+Compress-Archive -Path "./outputs/selective_repair_crossfit", "./outputs/pairwise_benefit_crossfit/feature_cache_new_sequences" -DestinationPath "./frametrust_penn_caches.zip" -Force
 ```
 
 The ZIP must contain `selective_repair_crossfit/run_metadata.json`, `selective_repair_crossfit/feature_cache/*.npz`, and `feature_cache_new_sequences/*.npz`. The notebook uploads this one ZIP into the Colab runtime and checks the expected cache directories before running. Pairwise result metadata and the sequence cohort are fetched from GitHub with the code checkout. The Sub-JHMDB dataset itself is downloaded automatically in Colab; it is not uploaded to GitHub.
