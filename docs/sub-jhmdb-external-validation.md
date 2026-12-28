@@ -20,7 +20,15 @@ python scripts/download_sub_jhmdb.py --dataset-root data/external/Sub_JHMDB
 
 The script downloads the image archive from `https://files.is.tue.mpg.de/jhmdb/Rename_Images.tar.gz` and the annotation archive from `https://download.openmmlab.com/mmpose/datasets/jhmdb_annotations.tar`. It checks archive member paths and rejects links/devices before extraction. It keeps the archive files under `data/external/_downloads`; image frames and annotations stay under `data/external/Sub_JHMDB`. If you already downloaded the archives, pass `--images-archive` and `--annotations-archive` instead. If the JHMDB host does not permit automated downloads from your environment, download the images from the dataset site and pass the local archive path.
 
-A ready-to-run Google Colab workflow is available at [notebooks/FrameTrust_SubJHMDB_External_Validation.ipynb](../notebooks/FrameTrust_SubJHMDB_External_Validation.ipynb). It stores the dataset and caches in Google Drive and does not upload the dataset to GitHub.
+A ready-to-run Google Colab workflow is available at [notebooks/FrameTrust_SubJHMDB_External_Validation.ipynb](../notebooks/FrameTrust_SubJHMDB_External_Validation.ipynb). It does **not** mount Google Drive: the Sub-JHMDB dataset, temporary outputs, and prediction cache stay under `/content`. Colab's local runtime is temporary and its contents are lost after a runtime reset.
+
+The notebook requires one upload from the local computer: a ZIP containing the original Penn feature caches. From the FrameTrust repository folder on Windows, create it with:
+
+```powershell
+Compress-Archive -Path ".\\outputs\\selective_repair_crossfit", ".\\outputs\\pairwise_benefit_crossfit\\feature_cache_new_sequences" -DestinationPath ".\\frametrust_penn_caches.zip" -Force
+```
+
+The ZIP must contain `selective_repair_crossfit/run_metadata.json`, `selective_repair_crossfit/feature_cache/*.npz`, and `feature_cache_new_sequences/*.npz`. The notebook uploads this one ZIP into the Colab runtime and checks the expected cache directories before running. Pairwise result metadata and the sequence cohort are fetched from GitHub with the code checkout. The Sub-JHMDB dataset itself is downloaded automatically in Colab; it is not uploaded to GitHub.
 
 ## Dataset structure
 
