@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/sequence-crossfit-selective-repair
+      - feat/sub-jhmdb-external-validation
   pull_request:
     branches:
       - main
