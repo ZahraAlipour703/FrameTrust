@@ -32,7 +32,7 @@ def test_mapping_audit_identifies_swapped_predictions_when_ground_truth_is_swapp
         gt_vis=np.ones((1, 12), dtype=bool),
         bbox_xyxy=np.asarray([[0.0, 0.0, 99.0, 99.0]]),
     )
-    result = compare_mapping_errors(sequence, direct, frame_stride=1)
+    result = compare_mapping_errors(sequence, direct, np.ones((1, 12)), frame_stride=1)
     assert result["swapped_mean_error_bbox_norm"] == 0.0
     assert result["direct_mean_error_bbox_norm"] > 0.0
     assert result["n_direct_scored"] == 12
@@ -56,7 +56,7 @@ def test_mapping_audit_respects_frame_stride_and_visibility():
         gt_vis=visible,
         bbox_xyxy=np.asarray([[0.0, 0.0, 99.0, 99.0]] * 3),
     )
-    result = compare_mapping_errors(seq, direct, frame_stride=2)
+    result = compare_mapping_errors(seq, direct, np.ones((3, 12)), frame_stride=2)
     assert result["n_visible_labels_sampled"] == 23
     assert result["n_direct_scored"] == 23
     assert result["direct_mean_error_bbox_norm"] == 0.0
