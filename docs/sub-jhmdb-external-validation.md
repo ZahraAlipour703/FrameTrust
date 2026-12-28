@@ -138,13 +138,13 @@ Use `--resume` after an interrupted run, with the exact same arguments. The scri
 - `penn_model_fit_diagnostics.csv`: convergence and training-row diagnostics.
 - `prediction_cache/`: raw MediaPipe observations and confidence; local, mapping-specific, and reusable for resume.
 - `sequence_condition_method_metrics.csv`: per-video metrics for raw, all fixed candidate repairs, and the selective selector.
-- `condition_method_summary.csv`: equal-video-weighted summary by corruption and method.
+- `condition_method_summary.csv`: equal-video-weighted summary by corruption and method, including torso-normalized and person-bbox-normalized scores.
 - `paired_sequence_bootstrap.csv`: paired selector-versus-baseline differences, resampling complete videos.
 - `run_metadata.json`: training provenance, mapping, frozen thresholds, dataset split, and limitations.
 
 ## Metrics and interpretation
 
-The primary PCK is the existing FrameTrust project metric: PCK@0.20 normalized by the distance from the annotated left shoulder to right hip. It is **not** the official Sub-JHMDB benchmark metric. The script also reports clipped torso-normalized error, coverage, false correction, repair fraction, beneficial and harmful repairs, and mean gain versus raw predictions.
+The primary PCK is the existing FrameTrust project metric: PCK@0.20 normalized by the distance from the annotated left shoulder to right hip. For comparability with Penn Action, this remains the main metric. A secondary PCK@0.20 normalizes by the maximum side of the annotated person bounding box, following the common JHMDB bbox-size convention documented by MMPose. This secondary score is computed only on FrameTrust's 12 shared joints; it is therefore not the official 15-joint Sub-JHMDB benchmark score. The script also reports torso-normalized error, bbox-normalized error, both coverage values, false correction, repair fraction, beneficial and harmful repairs, and mean gain versus raw predictions.
 
 Results are averaged per video; confidence intervals resample videos, not frames or joints. Intervals are exploratory and are not adjusted for the multiple conditions and baseline comparisons.
 
