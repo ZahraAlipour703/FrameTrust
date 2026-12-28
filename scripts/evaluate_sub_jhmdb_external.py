@@ -114,6 +114,7 @@ def load_frozen_penn_models(
 
     models: dict[str, dict[str, Any]] = {}
     fit_rows: list[dict[str, Any]] = []
+    training_sequence_counts: dict[str, int] = {}
     for condition_index, condition in enumerate(conditions_requested):
         x, y, weights = pairwise._sequence_balanced_training_data(
             cache,
@@ -124,6 +125,10 @@ def load_frozen_penn_models(
             max_points,
             seed + 1009 * condition_index,
         )
+        training_sequence_counts[condition] = sum(
+            bool(cache[(sequence, condition)]["scoreable"].any())
+            for sequence in sequences
+        )
         model = pairwise.fit_multilabel_logistic(x, y, weights, l2=l2)
         if not model["converged"]:
             raise RuntimeError(
@@ -132,7 +137,7 @@ def load_frozen_penn_models(
         models[condition] = model
         fit_rows.append({
             "condition": condition,
-            "n_training_sequences": len(sequences),
+            "n_training_sequences": training_sequence_counts[condition],
             "n_training_rows": int(model["n_training_rows"]),
             "n_features": int(model["coefficients"].shape[0] - 1),
             "n_outputs": int(model["coefficients"].shape[1]),
@@ -146,7 +151,7 @@ def load_frozen_penn_models(
         "training_dataset": "Penn Action official training split only",
         "training_sequences": sequences,
         "source_run_dir": str(run_dir.resolve()),
-        "source_metadata_path": str(source_meta.get("_metadata_path", "")),
+        "source_metadata_path": str(source_meta.get("base_source_metadata", "")),
         "source_cache_signature": source_meta.get("base_source_cache_signature"),
         "source_pairwise_run_metadata": str((run_dir / "run_metadata.json").resolve()),
         "conditions": conditions_requested,
@@ -163,6 +168,7 @@ def load_frozen_penn_models(
         "penn_official_test_split_opened": False,
     }
     config["fit_diagnostics"] = fit_rows
+    config["n_training_sequences_by_condition"] = training_sequence_counts
     return models, config
 
 
