@@ -34,7 +34,6 @@ from frametrust.selective import (  # noqa: E402
 )
 from penn_action_development import (  # noqa: E402
     CONDITIONS,
-    _build_candidate_outputs,
     corrupt_image,
     ground_truth_masks_and_scales,
 )
@@ -443,7 +442,10 @@ def main() -> int:
     parser.add_argument("--images-root", type=Path, default=None)
     parser.add_argument("--annotations", type=Path, default=None)
     parser.add_argument("--split-id", type=int, default=1)
-    parser.add_argument(\n        "--mediapipe-mapping", choices=("direct", "swapped"), default=None,\n        help="Set only after checking the Sub-JHMDB train-split mapping audit.",\n    )
+    parser.add_argument(
+        "--mediapipe-mapping", choices=("direct", "swapped"), default=None,
+        help="Set only after checking the Sub-JHMDB train-split mapping audit.",
+    )
     parser.add_argument("--subset", choices=("train", "test"), default="test")
     parser.add_argument(
         "--source-run-dir",
@@ -510,6 +512,7 @@ def main() -> int:
         mediapipe_indices = MEDIAPIPE_TO_FRAMETRUST
     else:
         mediapipe_indices = MEDIAPIPE_TO_FRAMETRUST_SWAPPED
+    source_run_dir = args.source_run_dir.expanduser().resolve()
     source_metadata = args.source_metadata.expanduser().resolve() if args.source_metadata else None
     models, penn_config = load_frozen_penn_models(
         source_run_dir, source_metadata, conditions, args.seed
